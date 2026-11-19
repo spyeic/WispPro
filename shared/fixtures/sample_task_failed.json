@@ -1,0 +1,26 @@
+{
+  "task": {
+    "task_id": "f536a460-0528-544d-ab44-1b89505a754f",
+    "client_task_id": "8e0c3b9e-2f4a-4c1e-9d55-0a1b2c3d4e03",
+    "conversation_id": "3c9a7d10-5b2e-4f61-8a0d-2e4f6a8b0c02",
+    "seq": 9,
+    "status": "failed",
+    "created_at": "2026-11-19T12:00:09Z",
+    "started_at": "2026-11-19T12:00:10Z",
+    "finished_at": "2026-11-19T12:00:12Z",
+    "request": {
+      "text": "Solve question 2.",
+      "image_count": 1
+    },
+    "error": {
+      "code": "cli_timeout",
+      "message": "The solver did not finish within 300 s.",
+      "retryable": true
+    },
+    "answer": null,
+    "delivery": {
+      "phone_received_at": null,
+      "watch_received_at": null
+    }
+  }
+}

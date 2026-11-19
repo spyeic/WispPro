@@ -1,0 +1,43 @@
+# Secrets and private data
+.env
+.env.*
+!.env.example
+*.pem
+*.p12
+*.mobileprovision
+auth.json
+server/data/
+server/var/
+uploads/
+*.sqlite
+*.sqlite3
+*.db
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+.coverage
+htmlcov/
+
+# Xcode
+DerivedData/
+build/
+xcuserdata/
+*.xcuserstate
+*.xcresult
+*.ipa
+*.dSYM/
+.swiftpm/
+
+# OS, logs, editors
+.DS_Store
+*.log
+.idea/
+.vscode/
+.claude/

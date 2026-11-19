@@ -1,0 +1,8 @@
+# Pinned so rendered formula / figure PNGs (and therefore asset ids and the
+# shared fixtures) stay byte-identical between machines.
+aiohttp==3.14.5
+pillow==13.0.0
+matplotlib==3.11.2
+numpy==2.4.6
+pydantic==2.14.4
+python-dotenv==1.2.4

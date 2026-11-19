@@ -1,0 +1,551 @@
+import SwiftUI
+import UIKit
+
+/// Platform differences of the shared renderer.
+struct AnswerStyle {
+    var isWatch: Bool
+    /// Collapse an item's explanation behind a tap when it is longer than this reading weight
+    /// and the answer has several questions. nil: never collapse.
+    var collapseThreshold: Int?
+    var itemSpacing: CGFloat
+    var blockSpacing: CGFloat
+    var codeFont: Font
+    var figureCornerRadius: CGFloat
+    /// The phone shows a "full code" button with copy.
+    var showsCodeActions: Bool
+
+    static let watch = AnswerStyle(isWatch: true, collapseThreshold: 700, itemSpacing: 16, blockSpacing: 10,
+                                   codeFont: .system(.footnote, design: .monospaced), figureCornerRadius: 6,
+                                   showsCodeActions: false)
+    static let phone = AnswerStyle(isWatch: false, collapseThreshold: nil, itemSpacing: 28, blockSpacing: 14,
+                                   codeFont: .system(.callout, design: .monospaced), figureCornerRadius: 10,
+                                   showsCodeActions: true)
+}
+
+/// What the zoom view shows.
+enum ZoomContent: Identifiable {
+    case math([MathContent])
+    case figure(Figure)
+    case code(language: String?, code: String)
+
+    var id: String {
+        switch self {
+        case .math(let ms): return "m:" + ms.map { $0.asset?.id ?? $0.plain }.joined(separator: ",")
+        case .figure(let f): return "f:" + f.asset.id
+        case .code(_, let c): return "c:\(c.hashValue)"
+        }
+    }
+}
+
+/// Stable anchor ids for scrolling to a question or a block.
+enum AnswerAnchor {
+    static func item(_ i: Int) -> String { "item-\(i)" }
+    static func block(_ i: Int, _ b: Int) -> String { "block-\(i)-\(b)" }
+    static let end = "answer-end"
+}
+
+// MARK: - Whole answer
+
+/// Renders the items of one Answer: label and conclusion first, then the blocks of that question.
+struct AnswerItemsView: View {
+    let answer: Answer
+    let style: AnswerStyle
+    @Binding var zoom: ZoomContent?
+    /// Item indices whose collapsed explanation the user expanded.
+    @Binding var expanded: Set<Int>
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: style.itemSpacing) {
+            if let notice = answer.notice, !notice.isEmpty {
+                NoticeView(text: notice, style: style)
+            }
+            ForEach(Array(answer.items.enumerated()), id: \.offset) { i, item in
+                ItemView(item: item, index: i, language: answer.language, style: style,
+                         collapsible: isCollapsible(item), expanded: expandedBinding(i), zoom: $zoom)
+                    .id(AnswerAnchor.item(i))
+            }
+        }
+    }
+
+    private func isCollapsible(_ item: AnswerItem) -> Bool {
+        guard let t = style.collapseThreshold, answer.items.count > 1 else { return false }
+        return item.blocks.reduce(0) { $0 + $1.readingWeight } > t
+    }
+
+    private func expandedBinding(_ i: Int) -> Binding<Bool> {
+        Binding(get: { expanded.contains(i) },
+                set: { if $0 { expanded.insert(i) } else { expanded.remove(i) } })
+    }
+}
+
+struct NoticeView: View {
+    let text: String
+    let style: AnswerStyle
+    /// On the watch the notice starts as two lines so the first screen still reaches Q1's answer.
+    @State private var expanded = false
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 5) {
+            Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(.yellow)
+            Text(verbatim: text)
+                .font(.footnote)
+                .lineLimit(style.isWatch && !expanded ? 2 : nil)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.horizontal, 7)
+        .padding(.vertical, 5)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.yellow.opacity(0.15)))
+        .contentShape(Rectangle())
+        .onTapGesture { withAnimation { expanded.toggle() } }
+        .accessibilityElement(children: .combine)
+        .accessibilityHint(style.isWatch && !expanded ? "Tap to read the whole notice" : "")
+    }
+}
+
+struct ItemView: View {
+    let item: AnswerItem
+    let index: Int
+    let language: String?
+    let style: AnswerStyle
+    let collapsible: Bool
+    @Binding var expanded: Bool
+    @Binding var zoom: ZoomContent?
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: style.blockSpacing) {
+            ConclusionView(label: item.label.flatMap { $0.isEmpty ? nil : Self.labelText($0, language: language) },
+                           inlines: item.conclusion, style: style, zoom: $zoom)
+
+            let blocks = item.blocks.enumerated().filter { $0.element.isKnown }
+            if !blocks.isEmpty {
+                if collapsible && !expanded {
+                    Button {
+                        withAnimation { expanded = true }
+                    } label: {
+                        Label(Self.expandText(stepCount: blocks.count, language: language), systemImage: "chevron.down")
+                            .font(.footnote)
+                    }
+                    .buttonStyle(.bordered)
+                } else {
+                    ForEach(blocks, id: \.offset) { b, block in
+                        BlockView(block: block, style: style, zoom: $zoom)
+                            .id(AnswerAnchor.block(index, b))
+                    }
+                }
+            }
+        }
+    }
+
+    static func isChinese(_ language: String?) -> Bool { language?.lowercased().hasPrefix("zh") == true }
+
+    static func labelText(_ label: String, language: String?) -> String {
+        isChinese(language) ? "第 \(label) 题" : "Q\(label)"
+    }
+
+    static func expandText(stepCount: Int, language: String?) -> String {
+        isChinese(language) ? "展开解释（\(stepCount) 段）" : "Show explanation (\(stepCount))"
+    }
+}
+
+/// The question label and its final answer: always visible, emphasised, one card.
+struct ConclusionView: View {
+    let label: String?
+    let inlines: [Inline]
+    let style: AnswerStyle
+    @Binding var zoom: ZoomContent?
+    @Environment(\.readingWidth) private var readingWidth
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            if let label {
+                Text(verbatim: label)
+                    .font(.footnote.weight(.bold))
+                    .foregroundStyle(Color.accentColor)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            InlineFlowView(inlines: inlines, weight: .semibold, zoom: $zoom)
+                .environment(\.readingWidth, readingWidth - 16)
+        }
+        .padding(.vertical, 6)
+        .padding(.horizontal, 8)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.18)))
+    }
+}
+
+// MARK: - Blocks
+
+struct BlockView: View {
+    let block: Block
+    let style: AnswerStyle
+    @Binding var zoom: ZoomContent?
+    @Environment(\.readingWidth) private var readingWidth
+    /// Width taken by a hanging step number ("2." plus spacing).
+    /// Width of the hanging step-number column, from the same body size the math uses, so the
+    /// space left for inline formulas is known exactly (a formula wider than it gets its own line).
+    private var stepIndent: CGFloat { (AssetImageLoader.bodySize * 1.6).rounded() }
+
+    var body: some View {
+        switch block {
+        case .paragraph(let step, let inlines):
+            if let step {
+                HStack(alignment: .firstTextBaseline, spacing: 6) {
+                    Text(verbatim: "\(step).")
+                        .font(.body.weight(.bold))
+                        .frame(width: stepIndent - 6, alignment: .leading)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.6)
+                        .monospacedDigit()
+                        .foregroundStyle(Color.accentColor)
+                        .accessibilityLabel("Step \(step)")
+                    InlineFlowView(inlines: inlines, weight: .regular, zoom: $zoom)
+                        .environment(\.readingWidth, readingWidth - stepIndent)
+                }
+            } else {
+                InlineFlowView(inlines: inlines, weight: .regular, zoom: $zoom)
+            }
+        case .math(let m):
+            DisplayMathView(math: m, zoom: $zoom)
+        case .code(let language, let code):
+            CodeBlockView(language: language, code: code, style: style, zoom: $zoom)
+        case .figure(let f):
+            FigureView(figure: f, style: style, zoom: $zoom)
+        case .unknown:
+            EmptyView()
+        }
+    }
+}
+
+/// Text with inline math. Math that fits flows inside the line (aligned on the asset's
+/// baseline); math wider than the reading width breaks out onto its own scrollable line.
+/// Tapping a paragraph that contains rendered math opens those formulas in the zoom view.
+struct InlineFlowView: View {
+    let inlines: [Inline]
+    let weight: Font.Weight
+    @Binding var zoom: ZoomContent?
+    @EnvironmentObject private var loader: AssetImageLoader
+    @Environment(\.readingWidth) private var readingWidth
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private enum Run {
+        case text([Inline])
+        /// A formula too wide for the line, with short punctuation that followed it (", " / ":").
+        case wide(MathContent, trailing: String?)
+    }
+
+    var body: some View {
+        let k = AssetImageLoader.mathScale(bodySize: AssetImageLoader.bodySize)
+        let runs = makeRuns(k: k)
+        let formulas = inlines.compactMap { i -> MathContent? in
+            if case .math(let m) = i, m.asset != nil { return m } else { return nil }
+        }
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(Array(runs.enumerated()), id: \.offset) { _, run in
+                switch run {
+                case .text(let part):
+                    text(for: part, k: k)
+                        .font(.body.weight(weight))
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                case .wide(let m, let trailing):
+                    DisplayMathView(math: m, zoom: $zoom, trailing: trailing, centered: false)
+                }
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture {
+            if !formulas.isEmpty { zoom = .math(formulas) }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel(inlines.map(\.plainText).joined())
+        .id(dynamicTypeSize)
+    }
+
+    private func makeRuns(k: CGFloat) -> [Run] {
+        var runs: [Run] = []
+        var current: [Inline] = []
+        var i = 0
+        while i < inlines.count {
+            let inline = inlines[i]
+            if case .math(let m) = inline, let a = m.asset, CGFloat(a.width) * k > readingWidth - 6,
+               loader.mathImage(a, k: k) != nil {
+                if !current.isEmpty { runs.append(.text(current)); current = [] }
+                // Keep "," ":" "." right after the formula instead of alone on the next line.
+                var trailing: String?
+                if i + 1 < inlines.count, case .text(let t) = inlines[i + 1] {
+                    let punct = String(t.prefix { $0.isPunctuation }.prefix(2))
+                    if !punct.isEmpty {
+                        trailing = punct
+                        let rest = String(String(t.dropFirst(punct.count)).drop { $0 == " " })
+                        i += 1
+                        runs.append(.wide(m, trailing: trailing))
+                        if !rest.isEmpty { current.append(.text(rest)) }
+                        i += 1
+                        continue
+                    }
+                }
+                runs.append(.wide(m, trailing: trailing))
+            } else {
+                current.append(inline)
+            }
+            i += 1
+        }
+        if !current.isEmpty { runs.append(.text(current)) }
+        return runs
+    }
+
+    private func text(for part: [Inline], k: CGFloat) -> Text {
+        var t = Text(verbatim: "")
+        for inline in part {
+            switch inline {
+            case .text(let s):
+                t = t + Text(verbatim: s)
+            case .math(let m):
+                if let a = m.asset, let img = loader.mathImage(a, k: k) {
+                    t = t + Text(Image(uiImage: img).renderingMode(a.template ? .template : .original))
+                        .baselineOffset(-CGFloat(a.baseline) * k)
+                } else {
+                    t = t + Text(verbatim: m.plain).font(.system(.body, design: .monospaced))
+                }
+            case .unknown:
+                break
+            }
+        }
+        return t
+    }
+}
+
+/// A display formula on its own line at natural (scaled) size. Wider than the screen: it
+/// scrolls horizontally, never shrinks. Missing asset: `plain` in monospace.
+struct DisplayMathView: View {
+    let math: MathContent
+    @Binding var zoom: ZoomContent?
+    var trailing: String? = nil
+    var centered = true
+    @EnvironmentObject private var loader: AssetImageLoader
+    @Environment(\.readingWidth) private var readingWidth
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    var body: some View {
+        let k = AssetImageLoader.mathScale(bodySize: AssetImageLoader.bodySize)
+        Group {
+            if let a = math.asset, let img = loader.mathImage(a, k: k) {
+                let size = img.size
+                let line = HStack(alignment: .firstTextBaseline, spacing: 1) {
+                    Image(uiImage: img)
+                        .renderingMode(a.template ? .template : .original)
+                        .resizable()
+                        .interpolation(.high)
+                        .frame(width: size.width, height: size.height)
+                        .alignmentGuide(.firstTextBaseline) { d in d.height - CGFloat(a.baseline) * k }
+                    if let trailing { Text(verbatim: trailing).font(.body) }
+                }
+                // Measured, not estimated: if it does not fit the actual width it scrolls
+                // sideways with a visible "more" badge; it is never scaled down.
+                OverflowHScroll(centered: centered) { line }
+                    .accessibilityHint(size.width > readingWidth ? "Scrolls sideways" : "")
+            } else {
+                OverflowHScroll {
+                    Text(verbatim: math.plain + (trailing ?? ""))
+                        .font(.system(.body, design: .monospaced))
+                        .fixedSize()
+                }
+            }
+        }
+        .padding(.vertical, 2)
+        .contentShape(Rectangle())
+        .onTapGesture { zoom = .math([math]) }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(math.plain)
+        .accessibilityAddTraits(.isButton)
+        .id(dynamicTypeSize)
+    }
+}
+
+/// Horizontal scroll for content wider than the screen, with visible "more" chevrons on the
+/// side(s) that still hide content, so a clipped formula or code line is never mistaken for
+/// the whole thing.
+struct OverflowHScroll<Content: View>: View {
+    /// Center content that turns out to fit (display formulas).
+    var centered = false
+    @ViewBuilder var content: Content
+    @State private var minX: CGFloat = 0
+    @State private var contentWidth: CGFloat = 0
+    @State private var viewWidth: CGFloat = 0
+    @State private var space = "hs-" + UUID().uuidString
+
+    var body: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            content
+                .fixedSize(horizontal: true, vertical: true)
+                .background(GeometryReader { g in
+                    // Preferences do not leave a ScrollView on watchOS 10; track with state instead.
+                    Color.clear
+                        .onAppear { contentWidth = g.size.width; minX = g.frame(in: .named(space)).minX }
+                        .onChange(of: g.size.width) { _, w in contentWidth = w }
+                        .onChange(of: g.frame(in: .named(space)).minX) { _, x in minX = x }
+                })
+                .frame(minWidth: viewWidth, alignment: centered ? .center : .leading)
+        }
+        .coordinateSpace(name: space)
+        .background(GeometryReader { g in
+            Color.clear.onAppear { viewWidth = g.size.width }.onChange(of: g.size.width) { _, w in viewWidth = w }
+        })
+        .overlay(alignment: .trailing) {
+            if contentWidth + minX > viewWidth + 2 { MoreChevron(systemName: "chevron.right", leading: false) }
+        }
+        .overlay(alignment: .leading) {
+            if minX < -2 { MoreChevron(systemName: "chevron.left", leading: true) }
+        }
+    }
+}
+
+private struct MoreChevron: View {
+    let systemName: String
+    let leading: Bool
+
+    var body: some View {
+        ZStack(alignment: leading ? .leading : .trailing) {
+            // Fade the clipped content out completely so the badge never reads as a math symbol.
+            LinearGradient(stops: [.init(color: Color.wispBackground.opacity(0), location: 0),
+                                   .init(color: Color.wispBackground, location: 0.55),
+                                   .init(color: Color.wispBackground, location: 1)],
+                           startPoint: leading ? .trailing : .leading, endPoint: leading ? .leading : .trailing)
+                .frame(width: 34)
+            Image(systemName: systemName)
+                .font(.system(size: 9, weight: .black))
+                .foregroundStyle(Color.black)
+                .frame(width: 17, height: 17)
+                .background(Circle().fill(Color.accentColor))
+        }
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
+    }
+}
+
+/// Monospaced code with indentation and line breaks preserved; long lines scroll sideways.
+struct CodeBlockView: View {
+    let language: String?
+    let code: String
+    let style: AnswerStyle
+    @Binding var zoom: ZoomContent?
+
+    static func normalized(_ code: String) -> String {
+        var s = code.replacingOccurrences(of: "\t", with: "    ").replacingOccurrences(of: "\r\n", with: "\n")
+        while s.hasSuffix("\n") { s.removeLast() }
+        return s
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack {
+                if let language, !language.isEmpty {
+                    Text(verbatim: language).font(.caption2).foregroundStyle(.secondary)
+                }
+                Spacer(minLength: 0)
+                if style.showsCodeActions {
+                    CopyButton(text: code)
+                    Button { zoom = .code(language: language, code: code) } label: {
+                        Image(systemName: "arrow.up.left.and.arrow.down.right")
+                    }
+                    .buttonStyle(.borderless)
+                    .accessibilityLabel("Full code")
+                }
+            }
+            OverflowHScroll {
+                Text(verbatim: Self.normalized(code))
+                    .font(style.codeFont)
+                    .fixedSize(horizontal: true, vertical: true)
+                    .selectableText()
+                    .padding(8)
+            }
+            .background(RoundedRectangle(cornerRadius: 6).fill(Color.gray.opacity(0.22)))
+            .clipShape(RoundedRectangle(cornerRadius: 6))
+        }
+    }
+}
+
+struct CopyButton: View {
+    let text: String
+    @State private var copied = false
+
+    var body: some View {
+        #if os(iOS)
+        Button {
+            UIPasteboard.general.string = text
+            copied = true
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { copied = false }
+        } label: {
+            Label(copied ? "Copied" : "Copy", systemImage: copied ? "checkmark" : "doc.on.doc")
+                .font(.footnote)
+        }
+        .buttonStyle(.borderless)
+        #else
+        EmptyView()
+        #endif
+    }
+}
+
+struct FigureView: View {
+    let figure: Figure
+    let style: AnswerStyle
+    @Binding var zoom: ZoomContent?
+    @EnvironmentObject private var loader: AssetImageLoader
+    @Environment(\.readingWidth) private var readingWidth
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if let img = loader.figureImage(figure.asset) {
+                let w = min(readingWidth, style.isWatch ? readingWidth : max(img.size.width, readingWidth * 0.8))
+                Image(uiImage: img)
+                    .resizable()
+                    .aspectRatio(contentMode: .fit)
+                    .frame(maxWidth: w)
+                    .clipShape(RoundedRectangle(cornerRadius: style.figureCornerRadius))
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .accessibilityLabel(figure.alt ?? figure.caption ?? "Figure")
+            } else {
+                HStack(spacing: 6) {
+                    Image(systemName: "photo")
+                    Text(verbatim: figure.alt ?? "Figure not downloaded yet.")
+                        .font(.footnote)
+                }
+                .foregroundStyle(.secondary)
+                .padding(8)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.gray.opacity(0.4)))
+            }
+            if let caption = figure.caption, !caption.isEmpty {
+                Text(verbatim: caption)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .contentShape(Rectangle())
+        .onTapGesture { zoom = .figure(figure) }
+        .accessibilityAddTraits(.isButton)
+    }
+}
+
+extension View {
+    /// Text selection where the platform has it (not on watchOS).
+    @ViewBuilder func selectableText() -> some View {
+        #if os(iOS)
+        self.textSelection(.enabled)
+        #else
+        self
+        #endif
+    }
+}
+
+extension Color {
+    static var wispBackground: Color {
+        #if os(iOS)
+        Color(uiColor: .systemBackground)
+        #else
+        Color.black
+        #endif
+    }
+}

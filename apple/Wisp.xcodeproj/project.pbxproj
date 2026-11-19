@@ -1,0 +1,878 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 63;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0164EA095E3B319CBAEA5157 /* TaskState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B79A0B567606BEC3229312F /* TaskState.swift */; };
+		064DB05B96A743043760DA83 /* ImagePrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BE81CD9D9B74C17C4265A7 /* ImagePrep.swift */; };
+		0651FE1FAB8B0535034BAFCF /* ImagePrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BE81CD9D9B74C17C4265A7 /* ImagePrep.swift */; };
+		09BB044E83E9C1C37A21C40E /* FixtureLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7920591460AD964B035A83F5 /* FixtureLoader.swift */; };
+		0C0962A7238901221AF70B20 /* WispApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8499D23271730CA1AD33254B /* WispApp.swift */; };
+		10BBB77F63D7695F14D9F718 /* TaskState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B79A0B567606BEC3229312F /* TaskState.swift */; };
+		150DB321EDDCBFFC750187F7 /* Multipart.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB6E710BA24C56635E51AD4B /* Multipart.swift */; };
+		1985BEA5CE4DE77E409B5770 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D4609053E2EAFB768E0CEEC /* Keychain.swift */; };
+		19F4D41D727E7F7277ED8915 /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = 44FBCC533C0F8951C32A4D07 /* Fixtures */; };
+		1B1505EDC15876C4D29711F8 /* Multipart.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB6E710BA24C56635E51AD4B /* Multipart.swift */; };
+		21F8117357A2B1DF5B923E87 /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA5E5C2D5FD13B495D6CD3A /* Storage.swift */; };
+		227305BA44D4273766C69306 /* TaskStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C920A6CA6DA7AF6B7572A4E /* TaskStateTests.swift */; };
+		233ABADB8B6DDB8E47F7E2D1 /* TaskStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 684CD7261552F8A23ABF5EBF /* TaskStore.swift */; };
+		24FD7C4559C05859DF2D8393 /* DecodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC7AB2B138509FF5D6EAAB2F /* DecodingTests.swift */; };
+		2B36CD18C966D4C3A1446F5F /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = 44FBCC533C0F8951C32A4D07 /* Fixtures */; };
+		2C72538B30690F69385E1D7F /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA5E5C2D5FD13B495D6CD3A /* Storage.swift */; };
+		3003C7802E524B021FA9CFFF /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D4609053E2EAFB768E0CEEC /* Keychain.swift */; };
+		300F156350C0F884452E96E2 /* TaskStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 684CD7261552F8A23ABF5EBF /* TaskStore.swift */; };
+		33052AB5DA0502E602F7D1BF /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = 44FBCC533C0F8951C32A4D07 /* Fixtures */; };
+		349DDA3317796B312AB5D753 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD80823D51CA17728BBCB788 /* Models.swift */; };
+		3A5B53ECA787681581728AAC /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C4B632B48461A751ACA870E /* APIClient.swift */; };
+		3B2419D11E521D320E6075BB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = F10E317E5A337CE67DDB88D7 /* Assets.xcassets */; };
+		3E16C8A2190BB031181FE83D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = D09583BA7834F912FCE04F7C /* Assets.xcassets */; };
+		3E53D1E01AAAE757EE4C7764 /* Multipart.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB6E710BA24C56635E51AD4B /* Multipart.swift */; };
+		427EC3D172D5F396BF84CA46 /* PhoneFlowUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 579898C1B7C5DAB38E389F0C /* PhoneFlowUITests.swift */; };
+		435385B6D525C081D194C42A /* AnswerFooter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8ACFD6F2D8F84FC9672E0 /* AnswerFooter.swift */; };
+		4C0627BA19DC26D4D3460B0E /* AnswerFooter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5FE8ACFD6F2D8F84FC9672E0 /* AnswerFooter.swift */; };
+		4F27A092C30D9758B2AF43F5 /* DebugHooks.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA50F557E1B38FB17EA26F9C /* DebugHooks.swift */; };
+		54FA0A2A34CE2DA48B73417B /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6A4821C19A90A16F9C2A869 /* RootView.swift */; };
+		56725CD4AB4F87068B5A785E /* WispWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = D5C97B1218685F7736049316 /* WispWatchApp.swift */; };
+		57932D795779811EC7A0EE7A /* FeedSyncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9BB81A21F982FFDC9C63925 /* FeedSyncer.swift */; };
+		5FB14F0EC1E34D2D0E9E48E4 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C4B632B48461A751ACA870E /* APIClient.swift */; };
+		6A6EB278082F8D04641973B9 /* Submissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2C020312752D34211B3A5D /* Submissions.swift */; };
+		6F386CFA9A525AE8CF0A07D9 /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA5E5C2D5FD13B495D6CD3A /* Storage.swift */; };
+		7064AAD541B79DE3896E3399 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD80823D51CA17728BBCB788 /* Models.swift */; };
+		7163531945F9720FBE72B5FC /* AssetImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2E0A330F825BBDD6B2CA73E /* AssetImages.swift */; };
+		7235AF4DA8004880E5F3D6E6 /* DeliveryTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 32B5B2A0A0B0C43CC42F06F3 /* DeliveryTests.swift */; };
+		76FEC578955E62C88E10F6CB /* ZoomViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17AD962001BB8F6A4447F3F2 /* ZoomViews.swift */; };
+		7CC5CE611F90B2CBA41E2E4A /* TaskStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 684CD7261552F8A23ABF5EBF /* TaskStore.swift */; };
+		839635DF128B3363F4656BFA /* AnswerDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEC05E7CCEBCAC4B47DD34E5 /* AnswerDetailView.swift */; };
+		8A84AA51E7385C4C7B304F1E /* WatchSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8B53CE0E44C04C90AF71BD17 /* WatchSession.swift */; };
+		9800CD3D05A71A9DA3B747BF /* ComposeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDFE9E5CD2F7C50B8FD06FD4 /* ComposeView.swift */; };
+		9D9108C08C6D57F904BC2207 /* AnswerListView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 287134310C4BED24E4272788 /* AnswerListView.swift */; };
+		A0537E6299E1B9F23D2F8433 /* ZoomViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17AD962001BB8F6A4447F3F2 /* ZoomViews.swift */; };
+		A1AF789FDA7242F52A79B410 /* PhoneModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = DAE07AB2B03955CD0E50A766 /* PhoneModel.swift */; };
+		A25059E2A98E68211362FBC2 /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 538A75E0FA7B1C0715203F54 /* SettingsView.swift */; };
+		A504191E9E9E02EE291558BC /* TaskState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B79A0B567606BEC3229312F /* TaskState.swift */; };
+		A7030266076C0B0CD409AA91 /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 562B819D2FB5FBFE6BC7A07C /* WatchLink.swift */; };
+		AC283F37BC7B7EA42CFF652A /* WatchModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C37C53BA9C853415CCDD9866 /* WatchModel.swift */; };
+		B1B77C53F027A6167FA81ACD /* ThreadView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F90191DEF1255B6B4C8FFDD3 /* ThreadView.swift */; };
+		B298CF388DE2F3DA5E3BE764 /* TestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59557520371B9E2F9DBF28B7 /* TestSupport.swift */; };
+		B2F44B9A9913C621002DE641 /* AnswerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB374ED19E8C1D88D5AEDAC /* AnswerView.swift */; };
+		B2FC3334C02B8DEA5E8C1439 /* BackgroundTransfer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8CD5CEB9D7BB7B5467641468 /* BackgroundTransfer.swift */; };
+		B6E6B1F6A31E9398E2974847 /* Notifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E8D4AC98856AC513FFDDBF5 /* Notifier.swift */; };
+		B7941E78A0F2CD2D68F1085D /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 562B819D2FB5FBFE6BC7A07C /* WatchLink.swift */; };
+		BB833CD7C5824F824017D580 /* FeedSyncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9BB81A21F982FFDC9C63925 /* FeedSyncer.swift */; };
+		BF3796CDA243FD5E3BFF3EB9 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD80823D51CA17728BBCB788 /* Models.swift */; };
+		DA4D4747C9DF2D8C2BE21440 /* FeedSyncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9BB81A21F982FFDC9C63925 /* FeedSyncer.swift */; };
+		DAAA7384F59DBA0F6F4945B6 /* ImagePrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BE81CD9D9B74C17C4265A7 /* ImagePrep.swift */; };
+		DF5AF83EC08432D7E829E941 /* SubmissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B559D3B8B7BF663DB2A1141A /* SubmissionTests.swift */; };
+		DFCBA4972149DB9D4185AB12 /* Submissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2C020312752D34211B3A5D /* Submissions.swift */; };
+		E052BEA970FAC142ADC894BF /* AssetImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2E0A330F825BBDD6B2CA73E /* AssetImages.swift */; };
+		E0922DCD2E29D53D370155B1 /* FixtureLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7920591460AD964B035A83F5 /* FixtureLoader.swift */; };
+		EB530192016520E6AAED34A8 /* PhoneWatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96ADE2E956A345F7D90381BF /* PhoneWatchLink.swift */; };
+		ECD8F115B31AF06484FC41D5 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D4609053E2EAFB768E0CEEC /* Keychain.swift */; };
+		ED60C256339C99035F2A08DE /* Wisp.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 0C383197BFECC700C7730D50 /* Wisp.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F05ADF6721AF44936E4280EB /* Submissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2C020312752D34211B3A5D /* Submissions.swift */; };
+		F11F539DBAB8B83C6A63FB5D /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 562B819D2FB5FBFE6BC7A07C /* WatchLink.swift */; };
+		F899637C477E15010029F730 /* AnswerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB374ED19E8C1D88D5AEDAC /* AnswerView.swift */; };
+		FA91530ACC0F427EB97D702E /* FixtureLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7920591460AD964B035A83F5 /* FixtureLoader.swift */; };
+		FAA86C160EC264FD4C714C55 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C4B632B48461A751ACA870E /* APIClient.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		4008B1B954C5C8A7D29CB941 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2B79780F0B29692CEE165AFF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = EE66910F5E0106077C6E81D6;
+			remoteInfo = WispWatch;
+		};
+		FCD724641F299F203524C318 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 2B79780F0B29692CEE165AFF /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 9FED08DA26E69D96AED0CA8F;
+			remoteInfo = Wisp;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		489339BF56E7051E508A8BE2 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				ED60C256339C99035F2A08DE /* Wisp.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		0B79A0B567606BEC3229312F /* TaskState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskState.swift; sourceTree = "<group>"; };
+		0C383197BFECC700C7730D50 /* Wisp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Wisp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		0D4609053E2EAFB768E0CEEC /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
+		17AD962001BB8F6A4447F3F2 /* ZoomViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomViews.swift; sourceTree = "<group>"; };
+		1C920A6CA6DA7AF6B7572A4E /* TaskStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStateTests.swift; sourceTree = "<group>"; };
+		1EA5E5C2D5FD13B495D6CD3A /* Storage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Storage.swift; sourceTree = "<group>"; };
+		1EB374ED19E8C1D88D5AEDAC /* AnswerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerView.swift; sourceTree = "<group>"; };
+		287134310C4BED24E4272788 /* AnswerListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerListView.swift; sourceTree = "<group>"; };
+		2A5A8AF24907FDDA07F4FAFF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		30BE81CD9D9B74C17C4265A7 /* ImagePrep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagePrep.swift; sourceTree = "<group>"; };
+		325B4025CEE91B187FF7D362 /* WispTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = WispTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		32B5B2A0A0B0C43CC42F06F3 /* DeliveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeliveryTests.swift; sourceTree = "<group>"; };
+		44FBCC533C0F8951C32A4D07 /* Fixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fixtures; sourceTree = SOURCE_ROOT; };
+		4C4B632B48461A751ACA870E /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
+		538A75E0FA7B1C0715203F54 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		562B819D2FB5FBFE6BC7A07C /* WatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
+		579898C1B7C5DAB38E389F0C /* PhoneFlowUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneFlowUITests.swift; sourceTree = "<group>"; };
+		5909EC037658B2EA2F6C6D4E /* Signing.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Signing.xcconfig; sourceTree = "<group>"; };
+		59557520371B9E2F9DBF28B7 /* TestSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TestSupport.swift; sourceTree = "<group>"; };
+		5E8D4AC98856AC513FFDDBF5 /* Notifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifier.swift; sourceTree = "<group>"; };
+		5FE8ACFD6F2D8F84FC9672E0 /* AnswerFooter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerFooter.swift; sourceTree = "<group>"; };
+		684CD7261552F8A23ABF5EBF /* TaskStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStore.swift; sourceTree = "<group>"; };
+		6AD9B6C4EA00C366FB1F74B3 /* WispUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = WispUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7920591460AD964B035A83F5 /* FixtureLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixtureLoader.swift; sourceTree = "<group>"; };
+		8499D23271730CA1AD33254B /* WispApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WispApp.swift; sourceTree = "<group>"; };
+		8B53CE0E44C04C90AF71BD17 /* WatchSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSession.swift; sourceTree = "<group>"; };
+		8CD5CEB9D7BB7B5467641468 /* BackgroundTransfer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BackgroundTransfer.swift; sourceTree = "<group>"; };
+		9419236D77396D53BBCDB867 /* Wisp.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Wisp.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		96ADE2E956A345F7D90381BF /* PhoneWatchLink.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneWatchLink.swift; sourceTree = "<group>"; };
+		99F551F1CDCDA0D8D0D43B6F /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		AD80823D51CA17728BBCB788 /* Models.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Models.swift; sourceTree = "<group>"; };
+		B559D3B8B7BF663DB2A1141A /* SubmissionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SubmissionTests.swift; sourceTree = "<group>"; };
+		B9BB81A21F982FFDC9C63925 /* FeedSyncer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FeedSyncer.swift; sourceTree = "<group>"; };
+		C2E0A330F825BBDD6B2CA73E /* AssetImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetImages.swift; sourceTree = "<group>"; };
+		C37C53BA9C853415CCDD9866 /* WatchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchModel.swift; sourceTree = "<group>"; };
+		CA2C020312752D34211B3A5D /* Submissions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Submissions.swift; sourceTree = "<group>"; };
+		CDFE9E5CD2F7C50B8FD06FD4 /* ComposeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeView.swift; sourceTree = "<group>"; };
+		CEC05E7CCEBCAC4B47DD34E5 /* AnswerDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerDetailView.swift; sourceTree = "<group>"; };
+		D09583BA7834F912FCE04F7C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		D5C97B1218685F7736049316 /* WispWatchApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WispWatchApp.swift; sourceTree = "<group>"; };
+		DA50F557E1B38FB17EA26F9C /* DebugHooks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugHooks.swift; sourceTree = "<group>"; };
+		DAE07AB2B03955CD0E50A766 /* PhoneModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhoneModel.swift; sourceTree = "<group>"; };
+		E6A4821C19A90A16F9C2A869 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		F10E317E5A337CE67DDB88D7 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		F90191DEF1255B6B4C8FFDD3 /* ThreadView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ThreadView.swift; sourceTree = "<group>"; };
+		FB6E710BA24C56635E51AD4B /* Multipart.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Multipart.swift; sourceTree = "<group>"; };
+		FC7AB2B138509FF5D6EAAB2F /* DecodingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DecodingTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		2B0DA251A708901CA63204FF /* UI */ = {
+			isa = PBXGroup;
+			children = (
+				5FE8ACFD6F2D8F84FC9672E0 /* AnswerFooter.swift */,
+				1EB374ED19E8C1D88D5AEDAC /* AnswerView.swift */,
+				C2E0A330F825BBDD6B2CA73E /* AssetImages.swift */,
+				17AD962001BB8F6A4447F3F2 /* ZoomViews.swift */,
+			);
+			path = UI;
+			sourceTree = "<group>";
+		};
+		3DA55A304A986D1A9343B83A /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				CDFE9E5CD2F7C50B8FD06FD4 /* ComposeView.swift */,
+				E6A4821C19A90A16F9C2A869 /* RootView.swift */,
+				538A75E0FA7B1C0715203F54 /* SettingsView.swift */,
+				F90191DEF1255B6B4C8FFDD3 /* ThreadView.swift */,
+			);
+			path = Views;
+			sourceTree = "<group>";
+		};
+		6B53D34E779136B1A39C5376 /* Shared */ = {
+			isa = PBXGroup;
+			children = (
+				7E5904EE98E4A4E34144F098 /* Core */,
+				2B0DA251A708901CA63204FF /* UI */,
+			);
+			path = Shared;
+			sourceTree = "<group>";
+		};
+		7E5904EE98E4A4E34144F098 /* Core */ = {
+			isa = PBXGroup;
+			children = (
+				4C4B632B48461A751ACA870E /* APIClient.swift */,
+				B9BB81A21F982FFDC9C63925 /* FeedSyncer.swift */,
+				7920591460AD964B035A83F5 /* FixtureLoader.swift */,
+				30BE81CD9D9B74C17C4265A7 /* ImagePrep.swift */,
+				0D4609053E2EAFB768E0CEEC /* Keychain.swift */,
+				AD80823D51CA17728BBCB788 /* Models.swift */,
+				FB6E710BA24C56635E51AD4B /* Multipart.swift */,
+				1EA5E5C2D5FD13B495D6CD3A /* Storage.swift */,
+				CA2C020312752D34211B3A5D /* Submissions.swift */,
+				0B79A0B567606BEC3229312F /* TaskState.swift */,
+				684CD7261552F8A23ABF5EBF /* TaskStore.swift */,
+				562B819D2FB5FBFE6BC7A07C /* WatchLink.swift */,
+			);
+			path = Core;
+			sourceTree = "<group>";
+		};
+		8F8E7A5CF8063F022B2CEA5C /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				3DA55A304A986D1A9343B83A /* Views */,
+				F10E317E5A337CE67DDB88D7 /* Assets.xcassets */,
+				8CD5CEB9D7BB7B5467641468 /* BackgroundTransfer.swift */,
+				DA50F557E1B38FB17EA26F9C /* DebugHooks.swift */,
+				99F551F1CDCDA0D8D0D43B6F /* Info.plist */,
+				5E8D4AC98856AC513FFDDBF5 /* Notifier.swift */,
+				DAE07AB2B03955CD0E50A766 /* PhoneModel.swift */,
+				96ADE2E956A345F7D90381BF /* PhoneWatchLink.swift */,
+				8499D23271730CA1AD33254B /* WispApp.swift */,
+			);
+			path = iOS;
+			sourceTree = "<group>";
+		};
+		93B6483490820520E1D77E6A /* Config */ = {
+			isa = PBXGroup;
+			children = (
+				5909EC037658B2EA2F6C6D4E /* Signing.xcconfig */,
+			);
+			path = Config;
+			sourceTree = "<group>";
+		};
+		A2803158F58256EA947FCE9C /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				FC7AB2B138509FF5D6EAAB2F /* DecodingTests.swift */,
+				32B5B2A0A0B0C43CC42F06F3 /* DeliveryTests.swift */,
+				B559D3B8B7BF663DB2A1141A /* SubmissionTests.swift */,
+				1C920A6CA6DA7AF6B7572A4E /* TaskStateTests.swift */,
+				59557520371B9E2F9DBF28B7 /* TestSupport.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		B7756A2DAF10E6E2D9C5CA77 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				9419236D77396D53BBCDB867 /* Wisp.app */,
+				325B4025CEE91B187FF7D362 /* WispTests.xctest */,
+				6AD9B6C4EA00C366FB1F74B3 /* WispUITests.xctest */,
+				0C383197BFECC700C7730D50 /* Wisp.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		B978C4C65BF65BD83E97E38C /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				579898C1B7C5DAB38E389F0C /* PhoneFlowUITests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		B980EDE3FE52D6F007934D46 = {
+			isa = PBXGroup;
+			children = (
+				93B6483490820520E1D77E6A /* Config */,
+				8F8E7A5CF8063F022B2CEA5C /* iOS */,
+				6B53D34E779136B1A39C5376 /* Shared */,
+				A2803158F58256EA947FCE9C /* Tests */,
+				B978C4C65BF65BD83E97E38C /* UITests */,
+				C87E59BDA0B07F78E4F74D8F /* Watch */,
+				44FBCC533C0F8951C32A4D07 /* Fixtures */,
+				B7756A2DAF10E6E2D9C5CA77 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		C87E59BDA0B07F78E4F74D8F /* Watch */ = {
+			isa = PBXGroup;
+			children = (
+				CEC05E7CCEBCAC4B47DD34E5 /* AnswerDetailView.swift */,
+				287134310C4BED24E4272788 /* AnswerListView.swift */,
+				D09583BA7834F912FCE04F7C /* Assets.xcassets */,
+				2A5A8AF24907FDDA07F4FAFF /* Info.plist */,
+				C37C53BA9C853415CCDD9866 /* WatchModel.swift */,
+				8B53CE0E44C04C90AF71BD17 /* WatchSession.swift */,
+				D5C97B1218685F7736049316 /* WispWatchApp.swift */,
+			);
+			path = Watch;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		867D9A09C13A532B2B77E4AA /* WispUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B8DFA87382098748604E6D2F /* Build configuration list for PBXNativeTarget "WispUITests" */;
+			buildPhases = (
+				6FAC864962605C873C6E7948 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				CEE4B90626C0CDDEA0B5086F /* PBXTargetDependency */,
+			);
+			name = WispUITests;
+			packageProductDependencies = (
+			);
+			productName = WispUITests;
+			productReference = 6AD9B6C4EA00C366FB1F74B3 /* WispUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+		9FED08DA26E69D96AED0CA8F /* Wisp */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = DB7B583FB74B1FCF01BEC40C /* Build configuration list for PBXNativeTarget "Wisp" */;
+			buildPhases = (
+				9D93DB780FFF4DC6180B4608 /* Sources */,
+				FCFBC2DD2F37A7B9481D6068 /* Resources */,
+				489339BF56E7051E508A8BE2 /* Embed Watch Content */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				230756CBFC08B76830E33B4A /* PBXTargetDependency */,
+			);
+			name = Wisp;
+			packageProductDependencies = (
+			);
+			productName = Wisp;
+			productReference = 9419236D77396D53BBCDB867 /* Wisp.app */;
+			productType = "com.apple.product-type.application";
+		};
+		B5F8519D0E8D4DCDA0099DF4 /* WispTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 65DC892F837408CEDD76D095 /* Build configuration list for PBXNativeTarget "WispTests" */;
+			buildPhases = (
+				68A9681893182E3069B33399 /* Sources */,
+				7F82D177004FABE493EA9341 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WispTests;
+			packageProductDependencies = (
+			);
+			productName = WispTests;
+			productReference = 325B4025CEE91B187FF7D362 /* WispTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		EE66910F5E0106077C6E81D6 /* WispWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 4EE3D44D5EA5CE60EFA3E926 /* Build configuration list for PBXNativeTarget "WispWatch" */;
+			buildPhases = (
+				B081AEA505BE52810CE86032 /* Sources */,
+				148294886E49288BCA001FA4 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WispWatch;
+			packageProductDependencies = (
+			);
+			productName = WispWatch;
+			productReference = 0C383197BFECC700C7730D50 /* Wisp.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		2B79780F0B29692CEE165AFF /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					867D9A09C13A532B2B77E4AA = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+						TestTargetID = 9FED08DA26E69D96AED0CA8F;
+					};
+					9FED08DA26E69D96AED0CA8F = {
+						ProvisioningStyle = Automatic;
+					};
+					B5F8519D0E8D4DCDA0099DF4 = {
+						DevelopmentTeam = "";
+						ProvisioningStyle = Automatic;
+					};
+					EE66910F5E0106077C6E81D6 = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = AF08605E8F35CEAC70BF62BC /* Build configuration list for PBXProject "Wisp" */;
+			compatibilityVersion = "Xcode 15.3";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = B980EDE3FE52D6F007934D46;
+			minimizedProjectReferenceProxies = 1;
+			productRefGroup = B7756A2DAF10E6E2D9C5CA77 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				9FED08DA26E69D96AED0CA8F /* Wisp */,
+				B5F8519D0E8D4DCDA0099DF4 /* WispTests */,
+				867D9A09C13A532B2B77E4AA /* WispUITests */,
+				EE66910F5E0106077C6E81D6 /* WispWatch */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		148294886E49288BCA001FA4 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3E16C8A2190BB031181FE83D /* Assets.xcassets in Resources */,
+				33052AB5DA0502E602F7D1BF /* Fixtures in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7F82D177004FABE493EA9341 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2B36CD18C966D4C3A1446F5F /* Fixtures in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		FCFBC2DD2F37A7B9481D6068 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3B2419D11E521D320E6075BB /* Assets.xcassets in Resources */,
+				19F4D41D727E7F7277ED8915 /* Fixtures in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		68A9681893182E3069B33399 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				3A5B53ECA787681581728AAC /* APIClient.swift in Sources */,
+				24FD7C4559C05859DF2D8393 /* DecodingTests.swift in Sources */,
+				7235AF4DA8004880E5F3D6E6 /* DeliveryTests.swift in Sources */,
+				57932D795779811EC7A0EE7A /* FeedSyncer.swift in Sources */,
+				FA91530ACC0F427EB97D702E /* FixtureLoader.swift in Sources */,
+				DAAA7384F59DBA0F6F4945B6 /* ImagePrep.swift in Sources */,
+				1985BEA5CE4DE77E409B5770 /* Keychain.swift in Sources */,
+				349DDA3317796B312AB5D753 /* Models.swift in Sources */,
+				1B1505EDC15876C4D29711F8 /* Multipart.swift in Sources */,
+				6F386CFA9A525AE8CF0A07D9 /* Storage.swift in Sources */,
+				DF5AF83EC08432D7E829E941 /* SubmissionTests.swift in Sources */,
+				DFCBA4972149DB9D4185AB12 /* Submissions.swift in Sources */,
+				0164EA095E3B319CBAEA5157 /* TaskState.swift in Sources */,
+				227305BA44D4273766C69306 /* TaskStateTests.swift in Sources */,
+				233ABADB8B6DDB8E47F7E2D1 /* TaskStore.swift in Sources */,
+				B298CF388DE2F3DA5E3BE764 /* TestSupport.swift in Sources */,
+				B7941E78A0F2CD2D68F1085D /* WatchLink.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		6FAC864962605C873C6E7948 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				427EC3D172D5F396BF84CA46 /* PhoneFlowUITests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		9D93DB780FFF4DC6180B4608 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				FAA86C160EC264FD4C714C55 /* APIClient.swift in Sources */,
+				435385B6D525C081D194C42A /* AnswerFooter.swift in Sources */,
+				B2F44B9A9913C621002DE641 /* AnswerView.swift in Sources */,
+				7163531945F9720FBE72B5FC /* AssetImages.swift in Sources */,
+				B2FC3334C02B8DEA5E8C1439 /* BackgroundTransfer.swift in Sources */,
+				9800CD3D05A71A9DA3B747BF /* ComposeView.swift in Sources */,
+				4F27A092C30D9758B2AF43F5 /* DebugHooks.swift in Sources */,
+				DA4D4747C9DF2D8C2BE21440 /* FeedSyncer.swift in Sources */,
+				E0922DCD2E29D53D370155B1 /* FixtureLoader.swift in Sources */,
+				064DB05B96A743043760DA83 /* ImagePrep.swift in Sources */,
+				ECD8F115B31AF06484FC41D5 /* Keychain.swift in Sources */,
+				BF3796CDA243FD5E3BFF3EB9 /* Models.swift in Sources */,
+				150DB321EDDCBFFC750187F7 /* Multipart.swift in Sources */,
+				B6E6B1F6A31E9398E2974847 /* Notifier.swift in Sources */,
+				A1AF789FDA7242F52A79B410 /* PhoneModel.swift in Sources */,
+				EB530192016520E6AAED34A8 /* PhoneWatchLink.swift in Sources */,
+				54FA0A2A34CE2DA48B73417B /* RootView.swift in Sources */,
+				A25059E2A98E68211362FBC2 /* SettingsView.swift in Sources */,
+				21F8117357A2B1DF5B923E87 /* Storage.swift in Sources */,
+				6A6EB278082F8D04641973B9 /* Submissions.swift in Sources */,
+				A504191E9E9E02EE291558BC /* TaskState.swift in Sources */,
+				300F156350C0F884452E96E2 /* TaskStore.swift in Sources */,
+				B1B77C53F027A6167FA81ACD /* ThreadView.swift in Sources */,
+				A7030266076C0B0CD409AA91 /* WatchLink.swift in Sources */,
+				0C0962A7238901221AF70B20 /* WispApp.swift in Sources */,
+				A0537E6299E1B9F23D2F8433 /* ZoomViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		B081AEA505BE52810CE86032 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5FB14F0EC1E34D2D0E9E48E4 /* APIClient.swift in Sources */,
+				839635DF128B3363F4656BFA /* AnswerDetailView.swift in Sources */,
+				4C0627BA19DC26D4D3460B0E /* AnswerFooter.swift in Sources */,
+				9D9108C08C6D57F904BC2207 /* AnswerListView.swift in Sources */,
+				F899637C477E15010029F730 /* AnswerView.swift in Sources */,
+				E052BEA970FAC142ADC894BF /* AssetImages.swift in Sources */,
+				BB833CD7C5824F824017D580 /* FeedSyncer.swift in Sources */,
+				09BB044E83E9C1C37A21C40E /* FixtureLoader.swift in Sources */,
+				0651FE1FAB8B0535034BAFCF /* ImagePrep.swift in Sources */,
+				3003C7802E524B021FA9CFFF /* Keychain.swift in Sources */,
+				7064AAD541B79DE3896E3399 /* Models.swift in Sources */,
+				3E53D1E01AAAE757EE4C7764 /* Multipart.swift in Sources */,
+				2C72538B30690F69385E1D7F /* Storage.swift in Sources */,
+				F05ADF6721AF44936E4280EB /* Submissions.swift in Sources */,
+				10BBB77F63D7695F14D9F718 /* TaskState.swift in Sources */,
+				7CC5CE611F90B2CBA41E2E4A /* TaskStore.swift in Sources */,
+				F11F539DBAB8B83C6A63FB5D /* WatchLink.swift in Sources */,
+				AC283F37BC7B7EA42CFF652A /* WatchModel.swift in Sources */,
+				8A84AA51E7385C4C7B304F1E /* WatchSession.swift in Sources */,
+				56725CD4AB4F87068B5A785E /* WispWatchApp.swift in Sources */,
+				76FEC578955E62C88E10F6CB /* ZoomViews.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		230756CBFC08B76830E33B4A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = EE66910F5E0106077C6E81D6 /* WispWatch */;
+			targetProxy = 4008B1B954C5C8A7D29CB941 /* PBXContainerItemProxy */;
+		};
+		CEE4B90626C0CDDEA0B5086F /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 9FED08DA26E69D96AED0CA8F /* Wisp */;
+			targetProxy = FCD724641F299F203524C318 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		17AD488277CED3D3F4DAAC67 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WISP_BUNDLE_PREFIX).WispUITests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Wisp;
+			};
+			name = Debug;
+		};
+		3497104FDA0713C623FCF888 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = Watch/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WISP_BUNDLE_PREFIX).Wisp.watchkitapp";
+				PRODUCT_NAME = Wisp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Release;
+		};
+		3498F71907768D50CCE6902E /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5909EC037658B2EA2F6C6D4E /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.10;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Release;
+		};
+		5EC38959A6BC7F69B3AEE590 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = Watch/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WISP_BUNDLE_PREFIX).Wisp.watchkitapp";
+				PRODUCT_NAME = Wisp;
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				TARGETED_DEVICE_FAMILY = 4;
+			};
+			name = Debug;
+		};
+		7FCA432365544BB1B03D9352 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WISP_BUNDLE_PREFIX).WispTests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		804ABEB7077DA0CAF48FBF97 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 5909EC037658B2EA2F6C6D4E /* Signing.xcconfig */;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.10;
+				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+			};
+			name = Debug;
+		};
+		90AEBF1A52E3D22BDAD454A2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = iOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WISP_BUNDLE_PREFIX).Wisp";
+				PRODUCT_NAME = Wisp;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		92B6B78203193C551A3553C7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WISP_BUNDLE_PREFIX).WispUITests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Wisp;
+			};
+			name = Release;
+		};
+		9F24D6DE2894481E15863DE2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				ENABLE_PREVIEWS = YES;
+				INFOPLIST_FILE = iOS/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WISP_BUNDLE_PREFIX).Wisp";
+				PRODUCT_NAME = Wisp;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		B4A686A906F32DB24F661F73 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = "$(WISP_BUNDLE_PREFIX).WispTests";
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		4EE3D44D5EA5CE60EFA3E926 /* Build configuration list for PBXNativeTarget "WispWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5EC38959A6BC7F69B3AEE590 /* Debug */,
+				3497104FDA0713C623FCF888 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		65DC892F837408CEDD76D095 /* Build configuration list for PBXNativeTarget "WispTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7FCA432365544BB1B03D9352 /* Debug */,
+				B4A686A906F32DB24F661F73 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		AF08605E8F35CEAC70BF62BC /* Build configuration list for PBXProject "Wisp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				804ABEB7077DA0CAF48FBF97 /* Debug */,
+				3498F71907768D50CCE6902E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		B8DFA87382098748604E6D2F /* Build configuration list for PBXNativeTarget "WispUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				17AD488277CED3D3F4DAAC67 /* Debug */,
+				92B6B78203193C551A3553C7 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		DB7B583FB74B1FCF01BEC40C /* Build configuration list for PBXNativeTarget "Wisp" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				9F24D6DE2894481E15863DE2 /* Debug */,
+				90AEBF1A52E3D22BDAD454A2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 2B79780F0B29692CEE165AFF /* Project object */;
+}

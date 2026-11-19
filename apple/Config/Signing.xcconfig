@@ -1,0 +1,12 @@
+// The one place to configure code signing for every Wisp target.
+//
+// To install on a real iPhone and Apple Watch, put your 10-character Apple Developer
+// Team ID after the equals sign.
+// If dev.wisp.Wisp is already taken, change the prefix below.
+// The watch app id is always derived from it (<prefix>.Wisp.watchkitapp).
+//
+// Simulator runs can use Xcode's local signing with no development team.
+
+DEVELOPMENT_TEAM =
+WISP_BUNDLE_PREFIX = dev.wisp
+CODE_SIGN_STYLE = Automatic

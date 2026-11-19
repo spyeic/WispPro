@@ -1,0 +1,17 @@
+{
+  "service": "wisp",
+  "api_version": 1,
+  "server_name": "Wisp-Mac",
+  "inference_mode": "fake",
+  "model": "fake-sample",
+  "data_leaves_lan": false,
+  "runner_ready": true,
+  "runner_error": null,
+  "limits": {
+    "max_images": 8,
+    "max_image_bytes": 10485760,
+    "max_image_pixels": 40000000,
+    "max_text_chars": 4000,
+    "task_timeout_seconds": 300
+  }
+}
