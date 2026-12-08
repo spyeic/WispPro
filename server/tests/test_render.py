@@ -1,7 +1,9 @@
 """Formula and plot rendering."""
 from __future__ import annotations
 
+import copy
 import io
+import json
 import math
 
 import numpy as np
@@ -11,6 +13,9 @@ from PIL import Image
 from wisp_server import latex_plain, mathrender, plotrender
 from wisp_server.answer_builder import AnswerBuilder
 from wisp_server.assets import AssetStore
+from wisp_server.fake_samples import MAIN_SAMPLE
+from wisp_server.fixtures import FIXTURES_DIR
+from wisp_server.model_schema import MPlotBlock
 
 FORMULAS = [
     r"\frac{a+b}{c+d}",
@@ -122,6 +127,88 @@ def test_plot_is_deterministic():
     assert plotrender.render(SPEC).png == plotrender.render(SPEC).png
 
 
+ECON_SPEC = {
+    **SPEC,
+    "regions": [{"vertices": [{"x": 0, "y": 2}, {"x": 40, "y": 12}, {"x": 0, "y": 12}],
+                 "label": " PS ", "label_at": {"x": 12, "y": 9}}],
+    "guides": [{"x": 40, "y": 12, "x_label": " Q* ", "y_label": "P*"}],
+    "show_numeric_ticks": False,
+    "label_curves": True,
+}
+
+
+def test_economics_plot_builds_figure(tmp_path):
+    block = MPlotBlock.model_validate({"type": "plot", "caption": "Market", "alt": "Shaded area", "plot": ECON_SPEC})
+    spec = block.plot.model_dump()
+    validated = plotrender.validate(spec)
+    assert validated["regions"][0]["label"] == "PS"
+    assert validated["regions"][0]["label_at"] == (12, 9)
+    assert validated["guides"][0] == {"x": 40.0, "y": 12.0, "x_label": "Q*", "y_label": "P*"}
+    assert validated["show_numeric_ticks"] is False and validated["label_curves"] is True
+    builder = AnswerBuilder(AssetStore(tmp_path))
+    figure = builder.block(block)
+    assert figure["type"] == "figure"
+    png = (tmp_path / f"{figure['asset']['id']}.png").read_bytes()
+    assert png == plotrender.render(spec).png
+    assert Image.open(io.BytesIO(png)).size == (800, 640)
+
+
+@pytest.mark.parametrize("field", ["regions", "guides", "show_numeric_ticks", "label_curves"])
+def test_economics_plot_features_can_be_enabled_independently(field):
+    assert plotrender.render({**SPEC, field: ECON_SPEC[field]}).png != plotrender.render(SPEC).png
+
+
+def test_economics_geometry_contributes_to_auto_ranges():
+    spec = {**ECON_SPEC, "x_max": None, "y_max": None,
+            "regions": [{"label": "CS", "vertices": [{"x": 0, "y": 0}, {"x": 100, "y": 0}, {"x": 0, "y": 32}]}],
+            "guides": [{"x": 51, "y": 42, "x_label": None, "y_label": None}]}
+    validated = plotrender.validate(spec)
+    assert validated["x_range"][1] > 100
+    assert validated["y_range"][1] > 42
+
+
+def test_legacy_plot_matches_shared_png_with_neutral_fields():
+    block = next(b for i in MAIN_SAMPLE["items"] for b in i["blocks"] if b["type"] == "plot")
+    task = json.loads((FIXTURES_DIR / "sample_task_completed.json").read_text())["task"]
+    asset = next(b["asset"] for i in task["answer"]["items"] for b in i["blocks"] if b["type"] == "figure")
+    png = (FIXTURES_DIR / "assets" / f"{asset['id']}.png").read_bytes()
+    assert plotrender.render(block["plot"]).png == png
+    assert plotrender.render(MPlotBlock.model_validate(block).plot.model_dump()).png == png
+    assert plotrender.render({**block["plot"], "regions": [], "guides": [],
+                              "show_numeric_ticks": True, "label_curves": False}).png == png
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda s: s.update(regions=""),
+    lambda s: s.update(regions=s["regions"] * 5),
+    lambda s: s.update(regions=[None]),
+    lambda s: s["regions"][0].update(vertices=s["regions"][0]["vertices"][:2]),
+    lambda s: s["regions"][0].update(vertices=s["regions"][0]["vertices"] * 5),
+    lambda s: s["regions"][0].update(vertices=[{"x": n, "y": 0} for n in range(3)]),
+    lambda s: s["regions"][0]["vertices"][0].update(x=math.nan),
+    lambda s: s["regions"][0]["vertices"][0].update(x=True),
+    lambda s: s["regions"][0].update(label="   "),
+    lambda s: s["regions"][0].update(label="x" * 13),
+    lambda s: s["regions"][0].update(label_at={"x": 12, "y": 31}),
+    lambda s: s["regions"][0].update(label_at={"x": "12", "y": 9}),
+    lambda s: s.update(guides={}),
+    lambda s: s.update(guides=s["guides"] * 7),
+    lambda s: s["guides"][0].update(y=math.inf),
+    lambda s: s["guides"][0].update(y=10**500),
+    lambda s: s["guides"][0].update(x="40"),
+    lambda s: s["guides"][0].update(x=-40),
+    lambda s: s["guides"][0].update(x_label="x" * 11),
+    lambda s: s["guides"][0].update(y_label=42),
+    lambda s: s.update(show_numeric_ticks=0),
+    lambda s: s.update(label_curves="true"),
+])
+def test_economics_plot_validation(mutate):
+    spec = copy.deepcopy(ECON_SPEC)
+    mutate(spec)
+    with pytest.raises(plotrender.PlotError):
+        plotrender.render(spec)
+
+
 @pytest.mark.parametrize("mutate", [
     lambda s: s.update(x_min=5, x_max=1),
     lambda s: s["series"][0]["points"].append({"x": math.nan, "y": 1}),
@@ -136,8 +223,6 @@ def test_plot_is_deterministic():
     lambda s: s["series"][0]["points"].append({"x": "1", "y": 2}),
 ])
 def test_plot_validation(mutate):
-    import copy
-
     spec = copy.deepcopy(SPEC)
     mutate(spec)
     with pytest.raises(plotrender.PlotError):

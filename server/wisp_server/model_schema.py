@@ -31,7 +31,9 @@ def _obj(properties: dict, description: str | None = None) -> dict:
 
 _STR = {"type": "string"}
 _NSTR = {"type": ["string", "null"]}
+_NUM = {"type": "number"}
 _NNUM = {"type": ["number", "null"]}
+_POINT = _obj({"x": _NUM, "y": _NUM})
 
 INLINE = _obj({
     "type": {"type": "string", "enum": ["text", "math"]},
@@ -46,9 +48,21 @@ PLOT = _obj({
     "series": {"type": "array", "items": _obj({
         "name": _NSTR,
         "style": {"type": "string", "enum": ["line", "points", "line_points"]},
-        "points": {"type": "array", "items": _obj({"x": {"type": "number"}, "y": {"type": "number"}})},
+        "points": {"type": "array", "items": _POINT},
     })},
-    "annotations": {"type": "array", "items": _obj({"x": {"type": "number"}, "y": {"type": "number"}, "text": _STR})},
+    "annotations": {"type": "array", "items": _obj({"x": _NUM, "y": _NUM, "text": _STR})},
+    "regions": {"type": "array", "items": _obj({
+        "vertices": {"type": "array", "items": _POINT}, "label": _STR,
+        "label_at": {"anyOf": [_POINT, {"type": "null"}],
+                     "description": "Null puts the label at the region center. Supply an in-view point to move a label clear of curves or a narrow region."},
+    }), "description": "Up to 4 shaded polygons. Give each 3 to 12 vertices in boundary order and a label of 1 to 12 characters. Use [] for none."},
+    "guides": {"type": "array", "items": _obj({
+        "x": _NUM, "y": _NUM, "x_label": _NSTR, "y_label": _NSTR,
+    }), "description": "Up to 6 points within the axes. Dashed drop lines meet the bottom and left axes. Each axis label is null or at most 10 characters. Use [] for none."},
+    "show_numeric_ticks": {"type": ["boolean", "null"],
+                           "description": "False hides numeric ticks, leaving any guide labels. Null uses the default numeric ticks."},
+    "label_curves": {"type": ["boolean", "null"],
+                     "description": "True places series names at their final visible points. Use short names and leave room around endpoints. Null uses the default legend."},
 }, "Coordinate plot data. The server draws it; never write code for it.")
 
 BLOCK = {"anyOf": [
@@ -110,6 +124,22 @@ class MAnnotation(_M):
     text: str
 
 
+class MPlotCoordinate(_M):
+    x: float = Field(strict=True)
+    y: float = Field(strict=True)
+
+
+class MPlotRegion(_M):
+    vertices: list[MPlotCoordinate]
+    label: str
+    label_at: MPlotCoordinate | None = None
+
+
+class MPlotGuide(MPlotCoordinate):
+    x_label: str | None
+    y_label: str | None
+
+
 class MPlot(_M):
     x_label: str
     y_label: str
@@ -121,6 +151,11 @@ class MPlot(_M):
     y_max: float | None
     series: list[MSeries]
     annotations: list[MAnnotation]
+    # Legacy samples omit these fields. The model-facing schema requires them.
+    regions: list[MPlotRegion] = Field(default_factory=list)
+    guides: list[MPlotGuide] = Field(default_factory=list)
+    show_numeric_ticks: bool | None = Field(default=None, strict=True)
+    label_curves: bool | None = Field(default=None, strict=True)
 
 
 class MParagraph(_M):

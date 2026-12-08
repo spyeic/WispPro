@@ -18,6 +18,11 @@ MAX_SERIES = 6
 MAX_POINTS = 500
 MAX_TOTAL_POINTS = 2000
 MAX_ANNOTATIONS = 12
+MAX_REGIONS = 4
+MAX_VERTICES = 12
+MAX_REGION_LABEL = 12
+MAX_GUIDES = 6
+MAX_GUIDE_LABEL = 10
 MAX_ABS = 1e12
 MAX_LABEL = 40
 MAX_NAME = 24
@@ -33,6 +38,8 @@ ZERO = "#8a8984"
 SERIES_COLORS = ["#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#9085e9"]
 MARKERS = ["o", "s", "^", "D", "v", "P"]
 DASHES = ["-", "--", "-.", ":", "-", "--"]
+REGION_FILLS = ["#29465c", "#4d3c2c", "#304b3d", "#493c58"]
+REGION_HATCHES = ["/", "\\", "..", "xx"]
 FONT_FAMILY = ["DejaVu Sans", "Heiti SC", "Arial Unicode MS", "PingFang SC", "Hiragino Sans GB"]
 
 _lock = threading.Lock()
@@ -54,10 +61,9 @@ class RenderedFigure:
 def _num(v, what: str) -> float:
     if isinstance(v, bool) or not isinstance(v, (int, float)):
         raise PlotError(f"{what} must be a number")
-    v = float(v)
-    if not math.isfinite(v) or abs(v) > MAX_ABS:
+    if abs(v) > MAX_ABS or not math.isfinite(v):
         raise PlotError(f"{what} out of range")
-    return v
+    return float(v)
 
 
 def _text(v, limit: int, what: str, *, nullable: bool = True) -> str | None:
@@ -71,6 +77,32 @@ def _text(v, limit: int, what: str, *, nullable: bool = True) -> str | None:
     if len(v) > limit:
         raise PlotError(f"{what} too long")
     return v or None
+
+
+def _array(value, low: int, high: int, what: str) -> list:
+    if not isinstance(value, list) or not low <= len(value) <= high:
+        raise PlotError(f"{what} needs {low} to {high} entries")
+    return value
+
+
+def _xy(obj, what: str) -> tuple[float, float]:
+    if not isinstance(obj, dict):
+        raise PlotError(f"{what} must be an object")
+    return _num(obj.get("x"), f"{what} x"), _num(obj.get("y"), f"{what} y")
+
+
+def _region_center(vertices: list[tuple[float, float]]) -> tuple[float, float]:
+    # Work relative to the first vertex to avoid cancellation far from the origin.
+    x0, y0 = vertices[0]
+    offsets = [(x - x0, y - y0) for x, y in vertices]
+    edges = [(a, b, a[0] * b[1] - b[0] * a[1])
+             for a, b in zip(offsets, offsets[1:] + offsets[:1])]
+    area2 = math.fsum(cross for _, _, cross in edges)
+    if len(set(vertices)) < 3 or area2 == 0:
+        raise PlotError("region must enclose an area")
+    cx = math.fsum((a[0] + b[0]) * cross for a, b, cross in edges) / (3 * area2)
+    cy = math.fsum((a[1] + b[1]) * cross for a, b, cross in edges) / (3 * area2)
+    return x0 + cx, y0 + cy
 
 
 def validate(spec: dict) -> dict:
@@ -128,8 +160,46 @@ def validate(spec: dict) -> dict:
                                    "text": _text(a.get("text"), MAX_ANNOTATION_TEXT, "annotation text") or ""})
     xs = [x for s in out["series"] for x in s["x"]] + [a["x"] for a in out["annotations"]]
     ys = [y for s in out["series"] for y in s["y"]] + [a["y"] for a in out["annotations"]]
-    out["x_range"] = _range(xs, out["x_min"], out["x_max"])
-    out["y_range"] = _range(ys, out["y_min"], out["y_max"])
+    for key in ("show_numeric_ticks", "label_curves"):
+        flag = spec.get(key)
+        if flag is not None and type(flag) is not bool:
+            raise PlotError(f"{key} must be a boolean or null")
+        out[key] = flag
+    out["regions"] = []
+    for region in _array(spec.get("regions", []), 0, MAX_REGIONS, "regions"):
+        if not isinstance(region, dict):
+            raise PlotError("region must be an object")
+        vertices = [_xy(v, "region vertex") for v in
+                    _array(region.get("vertices"), 3, MAX_VERTICES, "region vertices")]
+        label = _text(region.get("label"), MAX_REGION_LABEL, "region label", nullable=False)
+        if label is None:
+            raise PlotError("region label must not be blank")
+        label_at = region.get("label_at")
+        if label_at is not None:
+            label_at = _xy(label_at, "region label position")
+            xs.append(label_at[0])
+            ys.append(label_at[1])
+        out["regions"].append({"vertices": vertices, "center": _region_center(vertices),
+                               "label": label, "label_at": label_at})
+        xs.extend(x for x, _ in vertices)
+        ys.extend(y for _, y in vertices)
+    out["guides"] = []
+    for guide in _array(spec.get("guides", []), 0, MAX_GUIDES, "guides"):
+        x, y = _xy(guide, "guide")
+        out["guides"].append({"x": x, "y": y,
+                              "x_label": _text(guide.get("x_label"), MAX_GUIDE_LABEL, "guide x_label"),
+                              "y_label": _text(guide.get("y_label"), MAX_GUIDE_LABEL, "guide y_label")})
+        xs.append(x)
+        ys.append(y)
+    x0, x1 = out["x_range"] = _range(xs, out["x_min"], out["x_max"])
+    y0, y1 = out["y_range"] = _range(ys, out["y_min"], out["y_max"])
+    if any(not (x0 <= g["x"] <= x1 and y0 <= g["y"] <= y1) for g in out["guides"]):
+        raise PlotError("guide point must be within the axes")
+    for region in out["regions"]:
+        if region["label_at"] is not None:
+            x, y = region["label_at"]
+            if not (x0 <= x <= x1 and y0 <= y <= y1):
+                raise PlotError("region label position must be within the axes")
     return out
 
 
@@ -157,11 +227,60 @@ def render(spec: dict) -> RenderedFigure:
         return _draw(norm)
 
 
+def _draw_guides(ax, p: dict) -> None:
+    x0, _ = p["x_range"]
+    y0, _ = p["y_range"]
+    x_heights, y_widths = {}, {}
+    for g in p["guides"]:
+        x, y = g["x"], g["y"]
+        x_heights[x] = max(x_heights.get(x, y0), y)
+        y_widths[y] = max(y_widths.get(y, x0), x)
+    style = dict(color=INK_2, linestyle=(0, (2.5, 2.5)), linewidth=1.1, zorder=2, clip_on=True)
+    for x, y in x_heights.items():
+        ax.plot([x, x], [y0, y], **style)
+    for y, x in y_widths.items():
+        ax.plot([x0, x], [y, y], **style)
+
+    for key, axis in (("x", ax.xaxis), ("y", ax.yaxis)):
+        marks = {g[key]: g[f"{key}_label"] for g in p["guides"] if g[f"{key}_label"]}
+        if not marks:
+            continue
+        lo, hi = p[f"{key}_range"]
+        # Free space for guide labels and their tick marks on either axis.
+        major = [v for v in axis.get_majorticklocs() if lo <= v <= hi and
+                 all(abs(v - pos) > (hi - lo) * 0.13 for pos in marks)]
+        axis.set_ticks(major)
+        ticks = axis.set_ticks(list(marks), list(marks.values()), minor=True, parse_math=False)
+        if key == "x":
+            for (pos, label), tick in zip(marks.items(), ticks):
+                if 8 + 100 * (hi - pos) / (hi - lo) < len(label) * 3.5:
+                    tick.label1.set_horizontalalignment("right")
+        ax.tick_params(axis=key, which="minor", colors=INK, labelsize=11, length=4, width=1.2, pad=2)
+
+
+def _label_curve(ax, s: dict, p: dict) -> None:
+    x0, x1 = p["x_range"]
+    y0, y1 = p["y_range"]
+    for x, y in zip(reversed(s["x"]), reversed(s["y"])):
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            break
+    else:
+        return
+    near_right = (x1 - x) / (x1 - x0) < (4 + len(s["name"]) * 6) / (WIDTH_PT * 0.7)
+    near_top = (y1 - y) / (y1 - y0) < 0.16
+    dx, ha = (-4, "right") if near_right else (4, "left")
+    dy, va = (-4, "top") if near_top else (3, "bottom")
+    ax.annotate(s["name"], (x, y), xytext=(dx, dy), textcoords="offset points", ha=ha, va=va,
+                color=INK, fontsize=11, fontweight="bold", zorder=4, parse_math=False,
+                bbox=dict(boxstyle="round,pad=0.08", fc=SURFACE, ec="none", alpha=0.9))
+
+
 def _draw(p: dict) -> RenderedFigure:
     import matplotlib
 
     matplotlib.use("Agg", force=True)
     from matplotlib.figure import Figure
+    from matplotlib.patches import Polygon
     from matplotlib.ticker import MaxNLocator
     from PIL import Image
 
@@ -184,6 +303,9 @@ def _draw(p: dict) -> RenderedFigure:
         ax.xaxis.set_major_locator(MaxNLocator(nbins=4, steps=[1, 2, 2.5, 5, 10]))
         ax.yaxis.set_major_locator(MaxNLocator(nbins=4, steps=[1, 2, 2.5, 5, 10]))
         ax.grid(True, color=GRID, linewidth=0.8)
+        if p["show_numeric_ticks"] is False:
+            ax.set_xticks([])
+            ax.set_yticks([])
         ax.set_axisbelow(True)
         x0, x1 = p["x_range"]
         y0, y1 = p["y_range"]
@@ -195,6 +317,18 @@ def _draw(p: dict) -> RenderedFigure:
             ax.axhline(0, color=ZERO, linewidth=1.4, zorder=1)
         ax.set_xlabel(_label(p["x_label"], p["x_unit"]), color=INK, fontsize=13, labelpad=2)
         ax.set_ylabel(_label(p["y_label"], p["y_unit"]), color=INK, fontsize=13, labelpad=2)
+        for i, r in enumerate(p["regions"]):
+            polygon = Polygon(r["vertices"], facecolor=REGION_FILLS[i], hatch=REGION_HATCHES[i],
+                              edgecolor="#73808a", linewidth=0.8, zorder=1.1)
+            ax.add_patch(polygon)
+            where = r["label_at"] or r["center"]
+            arrow = None if polygon.get_path().contains_point(where) else dict(arrowstyle="-", color=INK_2)
+            ax.annotate(r["label"], r["center"], xytext=where, arrowprops=arrow,
+                        ha="center", va="center", color=INK, fontsize=11,
+                        fontweight="bold", zorder=2.2, parse_math=False,
+                        bbox=dict(boxstyle="round,pad=0.12", fc=SURFACE, ec="none", alpha=0.9))
+        if p["guides"]:
+            _draw_guides(ax, p)
         named = 0
         for i, s in enumerate(p["series"]):
             color = SERIES_COLORS[i]
@@ -207,6 +341,8 @@ def _draw(p: dict) -> RenderedFigure:
                 ax.plot(s["x"], s["y"], linestyle=DASHES[i], linewidth=3.0, marker=marker, markersize=6.5,
                         markeredgecolor=SURFACE, markeredgewidth=1.0, solid_capstyle="round", **kw)
             named += bool(s["name"])
+            if p["label_curves"] and s["name"]:
+                _label_curve(ax, s, p)
         for a in p["annotations"]:
             ax.plot([a["x"]], [a["y"]], marker="o", markersize=7.5, color=INK, markeredgecolor=SURFACE,
                     markeredgewidth=1.5, zorder=4, linestyle="none")
@@ -219,14 +355,16 @@ def _draw(p: dict) -> RenderedFigure:
                             ha=ha, va="top" if dy < 0 else "bottom",
                             color=INK, fontsize=12, zorder=5,
                             bbox=dict(boxstyle="round,pad=0.15", fc=SURFACE, ec="none", alpha=0.85))
-        if named >= 2:
+        if named >= 2 and not p["label_curves"]:
             leg = ax.legend(loc="best", fontsize=11, frameon=True, handlelength=1.6, borderpad=0.3,
                             labelspacing=0.25, handletextpad=0.4, borderaxespad=0.3)
             leg.get_frame().set_facecolor(SURFACE)
             leg.get_frame().set_edgecolor(GRID)
             for text in leg.get_texts():
                 text.set_color(INK)
-        fig.subplots_adjust(left=0.2, right=0.96, top=0.95, bottom=0.21)
+        y_label_chars = max((len(g["y_label"] or "") for g in p["guides"]), default=0)
+        left = max(0.26, (24 + 8 * y_label_chars) / WIDTH_PT) if y_label_chars else 0.2
+        fig.subplots_adjust(left=left, right=0.96, top=0.95, bottom=0.21)
         buf = io.BytesIO()
         fig.savefig(buf, format="png", facecolor=SURFACE, metadata={"Software": None})
     raw = Image.open(io.BytesIO(buf.getvalue())).convert("RGB")
