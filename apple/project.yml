@@ -63,7 +63,7 @@ targets:
         NSPhotoLibraryUsageDescription: Wisp lets you pick photos and screenshots of questions to send to your Mac.
         NSLocalNetworkUsageDescription: Wisp sends your questions to the Wisp service on your Mac over your local network.
         NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true
         UIBackgroundModes: [fetch]
         BGTaskSchedulerPermittedIdentifiers: [$(PRODUCT_BUNDLE_IDENTIFIER).refresh]
 
@@ -99,7 +99,7 @@ targets:
         WKRunsIndependentlyOfCompanionApp: false
         NSLocalNetworkUsageDescription: Wisp downloads your answers from the Wisp service on your Mac over your local network.
         NSAppTransportSecurity:
-          NSAllowsLocalNetworking: true
+          NSAllowsArbitraryLoads: true
 
   WispTests:
     type: bundle.unit-test

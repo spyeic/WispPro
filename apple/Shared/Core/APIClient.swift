@@ -50,7 +50,7 @@ enum APIError: Error, LocalizedError, Equatable {
             case .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed:
                 return .transport("Cannot reach the Mac. Is the Wisp service running and on the same network?")
             case .appTransportSecurityRequiresSecureConnection:
-                return .transport("Plain HTTP was blocked. Use the Mac's LAN IP address or name.local.")
+                return .transport("App Transport Security blocked the HTTP connection.")
             default: return .transport(u.localizedDescription)
             }
         }

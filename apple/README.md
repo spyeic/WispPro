@@ -68,7 +68,7 @@ Apple Developer Program 会员可以在开发者账户的 Membership details 查
    - `false`（`local_model` / `fake`）：提示“题目和图片留在本地网络内”。
 4. 密钥存入 iPhone 的 Keychain，并通过系统的配对设备通道（WatchConnectivity 的 applicationContext）自动发给手表，手表存入自己的 Keychain。手表没有收到时会显示“Not paired yet”，打开一次 iPhone 上的 Wisp 即可。更换地址或密钥后会自动重新发送。
 
-建议在路由器里给 Mac 固定 IP。两个 App 的 Info.plist 通过 `NSAllowsLocalNetworking` 允许用明文 HTTP 访问局域网。模拟器中已验证 iPhone 和手表都能用局域网 IP 访问服务。真机上的表现见下文“待验证”。
+建议在路由器里给 Mac 固定 IP。两个 App 的 Info.plist 通过 `NSAllowsArbitraryLoads` 允许用明文 HTTP 访问任意主机。模拟器中已验证 iPhone 和手表都能用局域网 IP 访问服务。真机上的表现见下文“待验证”。
 
 ## 演示模式（不需要 Mac）
 
