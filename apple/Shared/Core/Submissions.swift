@@ -4,6 +4,10 @@ import Foundation
 /// and reused by every retry of the same upload, so the Mac never runs it twice.
 struct SubmissionRecord: Codable, Equatable, Identifiable {
     enum Phase: Codable, Equatable {
+        /// New Question: registered on Send while its photos are still being loaded and converted
+        /// on the phone. There is no body file yet, so there is nothing to upload or retry. This
+        /// work lives only in the app process; a record still preparing at launch was cut off.
+        case preparing
         /// Waiting for (or in) the upload. The multipart body file is on disk.
         case uploading
         /// The Mac accepted it; from here the TaskStore copy is authoritative.
@@ -18,7 +22,7 @@ struct SubmissionRecord: Codable, Equatable, Identifiable {
     var imageCount: Int
     var createdAt: Date
     var phase: Phase
-    /// Content-Type header of the body file (carries the multipart boundary).
+    /// Content-Type header of the body file (carries the multipart boundary). Empty while preparing.
     var contentType: String
     var attempts: Int = 0
     var lastAttemptAt: Date?
@@ -32,6 +36,7 @@ struct SubmissionRecord: Codable, Equatable, Identifiable {
 
     var displayState: DisplayState? {
         switch phase {
+        case .preparing: return .preparing(imageCount: imageCount)
         case .uploading: return .uploading
         case .notSent(let m, _): return .uploadFailed(message: m)
         case .accepted: return nil
@@ -57,6 +62,7 @@ struct SubmissionBook: Codable, Equatable {
         guard var r = records[clientTaskId] else { return nil }
         switch r.phase {
         case .accepted: return nil // the Mac already has it; never send again
+        case .preparing: return nil // no body yet; preparation moves it on with `finishPreparing`
         case .uploading, .notSent: break
         }
         r.phase = .uploading
@@ -64,6 +70,31 @@ struct SubmissionBook: Codable, Equatable {
         r.lastAttemptAt = now
         records[clientTaskId] = r
         return r
+    }
+
+    /// Preparation finished and the body file is on disk: the record continues as a normal upload.
+    /// Only a record that is still preparing moves on; one discarded or marked not sent meanwhile
+    /// returns nil and must not be uploaded.
+    mutating func finishPreparing(_ clientTaskId: String, imageCount: Int, contentType: String,
+                                  now: Date = Date()) -> SubmissionRecord? {
+        guard var r = records[clientTaskId], r.phase == .preparing else { return nil }
+        r.phase = .uploading
+        r.imageCount = imageCount
+        r.contentType = contentType
+        r.attempts = 1
+        r.lastAttemptAt = now
+        records[clientTaskId] = r
+        return r
+    }
+
+    /// At launch. Preparation runs only inside the app process, so a record still preparing when
+    /// the book is loaded was cut off (the app was killed or crashed). It becomes not sent, without
+    /// a retry: there is no body to retry with. Returns the ids it changed.
+    @discardableResult
+    mutating func recoverInterruptedPreparations(message: String) -> [String] {
+        let stuck = records.values.filter { $0.phase == .preparing }.map(\.clientTaskId).sorted()
+        for id in stuck { records[id]?.phase = .notSent(message: message, retryable: false) }
+        return stuck
     }
 
     mutating func markAccepted(_ clientTaskId: String, taskId: String) {

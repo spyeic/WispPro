@@ -2,6 +2,8 @@ import Foundation
 
 /// The states the UI shows, kept distinct as the requirements ask.
 enum DisplayState: Equatable, Hashable {
+    /// Client only: New Question's photos are being loaded and converted on the phone.
+    case preparing(imageCount: Int)
     /// Client only: the request has not been accepted by the Mac yet.
     case uploading
     /// Client only: the upload did not reach the Mac. Retrying reuses the same client_task_id.
@@ -30,6 +32,7 @@ enum DisplayState: Equatable, Hashable {
 
     var label: String {
         switch self {
+        case .preparing(let n): return n == 1 ? "Preparing 1 photo…" : "Preparing \(n) photos…"
         case .uploading: return "Uploading"
         case .uploadFailed: return "Not sent"
         case .queued: return "Waiting"
@@ -43,6 +46,7 @@ enum DisplayState: Equatable, Hashable {
 
     var symbol: String {
         switch self {
+        case .preparing: return "photo.stack"
         case .uploading: return "arrow.up.circle"
         case .uploadFailed: return "exclamationmark.arrow.circlepath"
         case .queued: return "hourglass"
@@ -56,7 +60,7 @@ enum DisplayState: Equatable, Hashable {
 
     var isInProgress: Bool {
         switch self {
-        case .uploading, .queued, .running: return true
+        case .preparing, .uploading, .queued, .running: return true
         default: return false
         }
     }

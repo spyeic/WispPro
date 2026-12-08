@@ -85,7 +85,7 @@ Xcode 里设置：Product → Scheme → Edit Scheme → Run → Arguments → �
 | `-WispZoom 0.7` | 打开该块（公式或配图）的放大视图 |
 | `-WispAddress http://… -WispKey …` | 不经过 iPhone 直接配对（模拟器测试用） |
 
-iPhone 端：`-WispAddress … -WispKey …`（写入配对），`-WispReset YES`（清空本地任务），`-WispCompose YES`（启动即打开新建题目），`-WispComposeLibrary 1,2,3`（把相册最新的三张图按该顺序预填进新建题目），`-WispOpen newest`。
+iPhone 端：`-WispAddress … -WispKey …`（写入配对），`-WispReset YES`（清空本地任务），`-WispCompose YES`（启动即打开新建题目），`-WispComposeLibrary 3,1,2`（打开新建题目，并在内嵌的系统照片选择器里按该顺序预先选中最近加入相册的三张图，1 = 三张中最早加入的；点“Send”后按此顺序上传），`-WispPrepareDelay 4`（仅 Debug 构建：新建题目发送后先等这么多秒再准备照片，用来查看和测试“正在准备”状态），`-WispOpen newest`。
 
 ## 运行测试
 
@@ -126,7 +126,9 @@ TEST_RUNNER_WISP_ADDRESS="$WISP_TEST_ADDRESS" TEST_RUNNER_WISP_KEY="$WISP_TEST_K
   xcodebuild -project Wisp.xcodeproj -scheme WispE2E -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' -derivedDataPath build/DerivedData -parallel-testing-enabled NO test
 ```
 
-测试 A：三张图预填后用拖动把第 3 张移到第一位、填说明、连点两次发送 → 等待 → 解题中 → Mac 已完成 → 打开答案 → 发送纯文字追问 “Explain step 2.” 并等到第二份回复。测试 B：重新启动后从磁盘和 feed 找回会话。测试 C：停掉服务后运行，缓存答案仍可打开。测试 D：发送后立即回到主屏幕，答案完成时 App 在后台收到等待请求的结果并发出唯一的通知。截图写到 `TEST_RUNNER_WISP_SHOTS` 指定的目录。
+测试 A：用 `-WispComposeLibrary 3,1,2` 按“选项、题干、坐标图”的顺序预先选中三张图，连点两次发送 → 选择器立即关闭、会话页显示“Preparing 3 photos…” → 上传/等待（Mac 的 feed 里只有一个三张图的任务；会话里本地缩略图依次是选项、题干、坐标图） → 等待 → 解题中 → Mac 已完成 → 打开答案 → 发送纯文字追问 “Explain step 2.” 并等到第二份回复。测试 B：重新启动后从磁盘和 feed 找回会话。测试 C：停掉服务后运行，缓存答案仍可打开。测试 D：在最新的会话里发送一条纯文字追问后立即回到主屏幕，答案完成时 App 在后台收到等待请求的结果并发出唯一的通知。截图写到 `TEST_RUNNER_WISP_SHOTS` 指定的目录。
+
+整套测试运行期间保持假模式服务在线。要验证测试 C 的离线场景，先完成整套运行，再停止服务，用同一模拟器和配对参数加上 `-only-testing:WispUITests/PhoneFlowUITests/testC_OfflineShowsCachedAnswers` 单独运行测试 C。
 
 ## 投递：什么时候、经由哪条路到达手表
 

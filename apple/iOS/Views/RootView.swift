@@ -42,7 +42,7 @@ struct RootView: View {
                 }
         }
         .sheet(isPresented: $nav.composing) {
-            ComposeView(conversationId: nil) { convo in
+            NewQuestionView { convo in
                 nav.composing = false
                 nav.path = [.conversation(convo)]
             }
@@ -146,7 +146,7 @@ struct StateBadge: View {
     private var color: Color {
         switch state {
         case .failed, .uploadFailed: return .red
-        case .uploading, .queued, .running: return .orange
+        case .preparing, .uploading, .queued, .running: return .orange
         case .completedOnMac: return .green
         case .receivedByWatch: return .blue
         case .unknown: return .gray

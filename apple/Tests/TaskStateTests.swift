@@ -82,6 +82,20 @@ final class TaskStateTests: XCTestCase {
         XCTAssertEqual(pending.displayState, .uploading)
     }
 
+    func testPreparingDisplayState() {
+        var r = SubmissionRecord(clientTaskId: "c", conversationId: "v", text: nil, imageCount: 3, createdAt: Date(),
+                                 phase: .preparing, contentType: "")
+        XCTAssertEqual(r.displayState, .preparing(imageCount: 3))
+        XCTAssertEqual(DisplayState.preparing(imageCount: 3).label, "Preparing 3 photos…")
+        XCTAssertEqual(DisplayState.preparing(imageCount: 1).label, "Preparing 1 photo…")
+        XCTAssertTrue(DisplayState.preparing(imageCount: 3).isInProgress)
+        XCTAssertNotEqual(DisplayState.preparing(imageCount: 3).label, DisplayState.uploading.label)
+        XCTAssertNil(r.taskId)
+        r.phase = .notSent(message: "Photo 2 could not be loaded.", retryable: false)
+        XCTAssertEqual(r.displayState, .uploadFailed(message: "Photo 2 could not be loaded."))
+        XCTAssertFalse(r.displayState!.isInProgress)
+    }
+
     func testPairingAddressNormalization() {
         XCTAssertEqual(PairingConfig.normalize("192.168.1.20")?.absoluteString, "http://192.168.1.20:8787")
         XCTAssertEqual(PairingConfig.normalize(" 192.168.1.20:9000 ")?.absoluteString, "http://192.168.1.20:9000")

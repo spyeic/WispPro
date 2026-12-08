@@ -135,7 +135,7 @@ struct AnswerRow: View {
     private func stateColor(_ s: DisplayState) -> Color {
         switch s {
         case .failed: return .red
-        case .queued, .running, .uploading: return .orange
+        case .queued, .running, .preparing, .uploading: return .orange
         case .receivedByWatch, .completedOnMac: return .green
         default: return .secondary
         }

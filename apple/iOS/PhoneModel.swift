@@ -32,6 +32,9 @@ final class PhoneModel: ObservableObject {
         } else {
             book = SubmissionBook()
         }
+        // New Question preparation runs only inside this process; anything still preparing at
+        // launch was cut off by a kill and would otherwise show "Preparing…" forever.
+        if !book.recoverInterruptedPreparations(message: Self.interruptedMessage).isEmpty { saveBook() }
         syncer = FeedSyncer(store: store, device: .phone) { [weak self] in self?.client() }
         loader.fetcher = { [weak self] asset in
             guard let client = self?.client() else { return nil }
@@ -81,29 +84,136 @@ final class PhoneModel: ObservableObject {
         let note = (trimmed?.isEmpty ?? true) ? nil : trimmed
         guard note != nil || !images.isEmpty else { throw APIError.http(status: 400, code: "empty_request", message: "Add a photo or a question.") }
 
-        // Keep local copies for the thread view and for re-uploading after `attachments_expired`.
+        let (bodyURL, contentType) = try writeUpload(clientTaskId: clientTaskId, conversationId: convo, text: note, images: images)
+        let record = SubmissionRecord(clientTaskId: clientTaskId, conversationId: convo, text: note,
+                                      imageCount: images.count, createdAt: Date(), phase: .uploading,
+                                      contentType: contentType, attempts: 1, lastAttemptAt: Date())
+        mutateBook { $0.register(record) }
+        BackgroundTransfer.shared.upload(record: record, bodyURL: bodyURL, client: client)
+    }
+
+    /// Writes the local photo copies (for the thread view and for re-uploading after
+    /// `attachments_expired`) and the multipart body. Returns the body file and its Content-Type.
+    private func writeUpload(clientTaskId: String, conversationId: String, text: String?,
+                             images: [Data]) throws -> (URL, String) {
         let dir = photosDir.appendingPathComponent(clientTaskId, isDirectory: true)
         try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         for (i, data) in images.enumerated() {
             try data.write(to: dir.appendingPathComponent(String(format: "%02d.jpg", i + 1)), options: .atomic)
         }
-
-        let form = MultipartForm.submission(clientTaskId: clientTaskId, conversationId: convo, text: note,
+        let form = MultipartForm.submission(clientTaskId: clientTaskId, conversationId: conversationId, text: text,
                                             images: images.map { ($0, "image/jpeg") })
-        let bodyURL = uploadsDir.appendingPathComponent(clientTaskId + ".body")
+        let bodyURL = bodyURL(clientTaskId)
         try form.encoded().write(to: bodyURL, options: .atomic)
+        return (bodyURL, form.contentType)
+    }
 
-        let record = SubmissionRecord(clientTaskId: clientTaskId, conversationId: convo, text: note,
-                                      imageCount: images.count, createdAt: Date(), phase: .uploading,
-                                      contentType: form.contentType, attempts: 1, lastAttemptAt: Date())
+    private func bodyURL(_ clientTaskId: String) -> URL {
+        uploadsDir.appendingPathComponent(clientTaskId + ".body")
+    }
+
+    // MARK: New Question: Send first, prepare afterwards
+
+    static let interruptedMessage = "Wisp was closed before these photos were ready. Send them again."
+
+    /// Loads one selected photo's original data, in whatever form the source gives it.
+    typealias PhotoSource = () async throws -> Data
+
+    /// Running preparations, so Discard can stop one.
+    private var preparations: [String: Task<Void, Never>] = [:]
+
+    /// New Question's Send. Registers the submission at once in the preparing phase (so the sheet
+    /// can close and the conversation shows it), then loads and converts the photos in `sources`
+    /// order (the upload order) and hands the body to the background session, all under a UIKit
+    /// background-task assertion so locking the phone right after Send still reaches the upload.
+    /// Throws, without registering anything, only for what can be checked up front (not paired).
+    /// A repeated call with the same `clientTaskId` (double tap) does nothing.
+    func submitNewQuestion(clientTaskId: String, conversationId: String, sources: [PhotoSource]) throws {
+        guard book[clientTaskId] == nil else { return }
+        guard client() != nil else { throw APIError.notConfigured }
+        guard !sources.isEmpty else { throw APIError.http(status: 400, code: "empty_request", message: "Add a photo or a question.") }
+        let record = SubmissionRecord(clientTaskId: clientTaskId, conversationId: conversationId, text: nil,
+                                      imageCount: sources.count, createdAt: Date(), phase: .preparing, contentType: "")
         mutateBook { $0.register(record) }
-        BackgroundTransfer.shared.upload(record: record, bodyURL: bodyURL, client: client)
+
+        let limits = self.limits
+        let delay = DebugHooks.prepareDelay
+        let assertion = BackgroundAssertion(name: "Prepare \(clientTaskId)")
+        preparations[clientTaskId] = Task { [weak self] in
+            defer { assertion.end() }
+            do {
+                let jpegs = try await Self.prepare(sources, limits: limits, debugDelay: delay)
+                try self?.finishPreparing(clientTaskId, images: jpegs)
+            } catch is CancellationError {
+                // Discarded while preparing: the record is already gone.
+            } catch {
+                let message = (error as? PreparationError)?.message
+                    ?? APIError.from(error).errorDescription ?? "The photos could not be prepared."
+                self?.preparationFailed(clientTaskId, message: message)
+            }
+            self?.preparations[clientTaskId] = nil
+        }
+    }
+
+    /// Loads and converts the photos one by one, in order. Runs off the main actor except for
+    /// the loads themselves.
+    private nonisolated static func prepare(_ sources: [PhotoSource], limits: Limits,
+                                            debugDelay: TimeInterval) async throws -> [Data] {
+        if debugDelay > 0 { try await Task.sleep(for: .seconds(debugDelay)) }
+        var out: [Data] = []
+        for (i, load) in sources.enumerated() {
+            try Task.checkCancellation()
+            let raw: Data
+            do { raw = try await load() } catch {
+                if error is CancellationError { throw error }
+                throw PreparationError(message: "Photo \(i + 1) could not be loaded. Send the photos again.")
+            }
+            do {
+                out.append(try await Task.detached(priority: .userInitiated) {
+                    try ImagePrep.jpeg(from: raw, limits: limits)
+                }.value)
+            } catch {
+                let why = (error as? LocalizedError)?.errorDescription ?? "It could not be converted."
+                throw PreparationError(message: "Photo \(i + 1): \(why)")
+            }
+        }
+        return out
+    }
+
+    private func finishPreparing(_ clientTaskId: String, images: [Data]) throws {
+        // Discarded meanwhile, or already marked not sent: drop the work.
+        guard let r = book[clientTaskId], r.phase == .preparing else { return }
+        guard let client = client() else { throw APIError.notConfigured }
+        let bodyURL: URL, contentType: String
+        do {
+            (bodyURL, contentType) = try writeUpload(clientTaskId: clientTaskId, conversationId: r.conversationId,
+                                                     text: r.text, images: images)
+        } catch {
+            removeLocalFiles(clientTaskId)
+            throw error
+        }
+        var updated: SubmissionRecord?
+        mutateBook { updated = $0.finishPreparing(clientTaskId, imageCount: images.count, contentType: contentType) }
+        guard let u = updated else { removeLocalFiles(clientTaskId); return }
+        BackgroundTransfer.shared.upload(record: u, bodyURL: bodyURL, client: client)
+    }
+
+    private func preparationFailed(_ clientTaskId: String, message: String) {
+        mutateBook { $0.markNotSent(clientTaskId, message: message, retryable: false) }
+    }
+
+    /// Whether Retry can work: it re-sends the prepared body, which a submission whose preparation
+    /// never finished does not have.
+    func canRetryUpload(_ clientTaskId: String) -> Bool {
+        FileManager.default.fileExists(atPath: bodyURL(clientTaskId).path)
     }
 
     /// Retries an upload that never reached the Mac: same clientTaskId and same body file.
     func retryUpload(_ clientTaskId: String) {
+        // Still preparing: the preparation itself starts the upload.
+        guard book[clientTaskId]?.phase != .preparing else { return }
         guard let client = client() else { lastError = APIError.notConfigured.errorDescription; return }
-        let bodyURL = uploadsDir.appendingPathComponent(clientTaskId + ".body")
+        let bodyURL = bodyURL(clientTaskId)
         guard FileManager.default.fileExists(atPath: bodyURL.path) else {
             mutateBook { $0.markNotSent(clientTaskId, message: "The prepared upload is gone. Send the photos again.", retryable: false) }
             return
@@ -133,16 +243,23 @@ final class PhoneModel: ObservableObject {
         localImageURLs(clientTaskId).compactMap { try? Data(contentsOf: $0) }
     }
 
+    /// Drops a submission that never reached the Mac, with its body and local photo copies.
     func discard(_ clientTaskId: String) {
+        preparations.removeValue(forKey: clientTaskId)?.cancel()
         mutateBook { $0.remove(clientTaskId) }
-        try? FileManager.default.removeItem(at: uploadsDir.appendingPathComponent(clientTaskId + ".body"))
+        removeLocalFiles(clientTaskId)
+    }
+
+    private func removeLocalFiles(_ clientTaskId: String) {
+        try? FileManager.default.removeItem(at: bodyURL(clientTaskId))
+        try? FileManager.default.removeItem(at: photosDir.appendingPathComponent(clientTaskId, isDirectory: true))
     }
 
     // MARK: Background transfer callbacks
 
     func uploadAccepted(clientTaskId: String, task: WispTask) {
         mutateBook { $0.markAccepted(clientTaskId, taskId: task.taskId) }
-        try? FileManager.default.removeItem(at: uploadsDir.appendingPathComponent(clientTaskId + ".body"))
+        try? FileManager.default.removeItem(at: bodyURL(clientTaskId))
         received(task)
     }
 
@@ -298,6 +415,31 @@ final class PhoneModel: ObservableObject {
             entries.append(.pending(r))
         }
         return entries.sorted { $0.date < $1.date }
+    }
+}
+
+struct PreparationError: LocalizedError {
+    let message: String
+    var errorDescription: String? { message }
+}
+
+/// A UIKit background-task assertion: lets work started in the foreground finish after the app
+/// is sent to the background or the phone is locked. Ends exactly once, either by `end()` or when
+/// the system's time runs out (the work then simply continues the next time the app runs).
+@MainActor
+final class BackgroundAssertion {
+    private var id: UIBackgroundTaskIdentifier = .invalid
+
+    init(name: String) {
+        id = UIApplication.shared.beginBackgroundTask(withName: name) { [self] in
+            MainActor.assumeIsolated { self.end() }
+        }
+    }
+
+    func end() {
+        guard id != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(id)
+        id = .invalid
     }
 }
 

@@ -33,6 +33,76 @@ final class SubmissionTests: XCTestCase {
         XCTAssertEqual(book["c1"]?.taskId, "t1", "a late transport error cannot un-accept")
     }
 
+    func testPreparingRecordMovesOnToUploadingOnce() {
+        var book = SubmissionBook()
+        var r = record()
+        r.phase = .preparing
+        r.contentType = ""
+        book.register(r)
+        XCTAssertNil(book.beginRetry("c1"), "nothing to retry before the body exists")
+        XCTAssertTrue(book.pendingUploads.isEmpty, "a preparing record is not resumed as an upload")
+        let done = book.finishPreparing("c1", imageCount: 3, contentType: "multipart/form-data; boundary=b")
+        XCTAssertEqual(done?.phase, .uploading)
+        XCTAssertEqual(done?.contentType, "multipart/form-data; boundary=b")
+        XCTAssertEqual(done?.attempts, 1)
+        XCTAssertEqual(book.pendingUploads.map(\.clientTaskId), ["c1"])
+        XCTAssertNil(book.finishPreparing("c1", imageCount: 3, contentType: "x"), "only a preparing record moves on")
+    }
+
+    func testPreparationFailureAndDiscard() {
+        var book = SubmissionBook()
+        var r = record()
+        r.phase = .preparing
+        book.register(r)
+        book.markNotSent("c1", message: "Photo 2 could not be loaded.", retryable: false)
+        XCTAssertEqual(book["c1"]?.phase, .notSent(message: "Photo 2 could not be loaded.", retryable: false))
+        XCTAssertNil(book.finishPreparing("c1", imageCount: 3, contentType: "x"), "a failed preparation is never uploaded")
+        // Discarded while preparing: the finished work is dropped.
+        var other = record("c2")
+        other.phase = .preparing
+        book.register(other)
+        book.remove("c2")
+        XCTAssertNil(book.finishPreparing("c2", imageCount: 3, contentType: "x"))
+    }
+
+    func testLeftoverPreparingRecordBecomesNotSentOnRecovery() throws {
+        var book = SubmissionBook()
+        var stuck = record("c1")
+        stuck.phase = .preparing
+        book.register(stuck)
+        book.register(record("c2")) // uploading: left to the background session
+        var accepted = record("c3")
+        accepted.phase = .accepted(taskId: "t3")
+        book.register(accepted)
+        // Persisted and reloaded, as after the app was killed during preparation.
+        var reloaded = try WispJSON.decoder.decode(SubmissionBook.self, from: WispJSON.encoder.encode(book))
+        XCTAssertEqual(reloaded["c1"]?.phase, .preparing)
+        XCTAssertEqual(reloaded.recoverInterruptedPreparations(message: "Send them again."), ["c1"])
+        XCTAssertEqual(reloaded["c1"]?.phase, .notSent(message: "Send them again.", retryable: false))
+        XCTAssertEqual(reloaded["c1"]?.displayState, .uploadFailed(message: "Send them again."))
+        XCTAssertEqual(reloaded["c2"]?.phase, .uploading)
+        XCTAssertEqual(reloaded["c3"]?.phase, .accepted(taskId: "t3"))
+        XCTAssertTrue(reloaded.recoverInterruptedPreparations(message: "x").isEmpty, "nothing left to recover")
+    }
+
+    func testPreparingPhaseRoundTripsAndOldRecordsStillDecode() throws {
+        var r = record()
+        r.phase = .preparing
+        var book = SubmissionBook()
+        book.register(r)
+        let back = try WispJSON.decoder.decode(SubmissionBook.self, from: WispJSON.encoder.encode(book))
+        XCTAssertEqual(back["c1"]?.phase, .preparing)
+        // A book written by the previous build (no preparing phase), byte for byte.
+        let old = #"""
+        {"records":{"a":{"attempts":1,"client_task_id":"a","content_type":"multipart/form-data; boundary=x","conversation_id":"v","created_at":"2026-12-01T10:00:00Z","image_count":2,"last_attempt_at":"2026-12-01T10:00:00Z","phase":{"uploading":{}}},"b":{"attempts":2,"client_task_id":"b","content_type":"m","conversation_id":"v","created_at":"2026-12-01T10:01:00Z","image_count":1,"phase":{"not_sent":{"message":"offline","retryable":true}},"text":"Solve"},"c":{"attempts":1,"client_task_id":"c","content_type":"m","conversation_id":"w","created_at":"2026-12-01T10:02:00Z","image_count":0,"phase":{"accepted":{"task_id":"t1"}},"text":"Explain"}}}
+        """#
+        let decoded = try WispJSON.decoder.decode(SubmissionBook.self, from: Data(old.utf8))
+        XCTAssertEqual(decoded["a"]?.phase, .uploading)
+        XCTAssertEqual(decoded["b"]?.phase, .notSent(message: "offline", retryable: true))
+        XCTAssertEqual(decoded["c"]?.phase, .accepted(taskId: "t1"))
+        XCTAssertEqual(decoded.all.map(\.clientTaskId), ["a", "b", "c"])
+    }
+
     func testRetriedUploadSendsIdenticalBody() async throws {
         // Two attempts of one submission: the Mac sees the same client_task_id and answers 201 then 200.
         let dir = tempDir()

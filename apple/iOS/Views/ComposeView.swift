@@ -1,5 +1,6 @@
 import SwiftUI
 import PhotosUI
+import Photos
 import UIKit
 
 struct ComposeImage: Identifiable, Equatable {
@@ -73,6 +74,137 @@ final class ComposeState: ObservableObject {
             clientTaskId = nil // nothing reached the Mac or the book; a new tap is a new submission
             self.error = APIError.from(error).errorDescription
             return false
+        }
+    }
+}
+
+/// New Question: the selection of the inline system picker, sent as one task in selection order.
+@MainActor
+final class NewQuestionState: ObservableObject {
+    /// Ordered selection of the inline picker; the order is the upload order.
+    @Published var selection: [PhotosPickerItem]
+    @Published private(set) var isSending = false
+    @Published var error: String?
+    let conversationId = UUID().uuidString.lowercased()
+    /// Created on the first tap of Send and reused by any further tap of this sheet.
+    private(set) var clientTaskId: String?
+
+    init(preselectedAssetIds: [String] = []) {
+        selection = preselectedAssetIds.map { PhotosPickerItem(itemIdentifier: $0) }
+    }
+
+    var canSend: Bool { !isSending && !selection.isEmpty }
+
+    /// Registers the selection as one new task and returns at once: the photos are loaded,
+    /// converted and uploaded afterwards by `PhoneModel` while the conversation shows the
+    /// "Preparing…" state, so the sheet can close immediately. Repeated taps are ignored. Only
+    /// what can be checked up front (not paired) fails here; the sheet then stays open with the
+    /// selection intact and the error shown.
+    func send(model: PhoneModel, onSent: (String) -> Void) {
+        guard canSend else { return }
+        isSending = true
+        error = nil
+        let id = clientTaskId ?? UUID().uuidString.lowercased()
+        clientTaskId = id
+        // The picker items stay loadable after the sheet is gone (checked in the simulator).
+        let sources: [PhoneModel.PhotoSource] = selection.map { item in
+            { try await Self.loadData(item) }
+        }
+        do {
+            try model.submitNewQuestion(clientTaskId: id, conversationId: conversationId, sources: sources)
+            onSent(conversationId) // isSending stays true: the sheet is going away
+        } catch {
+            isSending = false
+            clientTaskId = nil // nothing was registered; a new tap is a new submission
+            self.error = APIError.from(error).errorDescription
+        }
+    }
+
+    /// Picker items load through `loadTransferable`. Items made from a bare asset identifier
+    /// (preselected by the UI-test hook) carry no content types and cannot, so those are read
+    /// through PhotoKit, which needs library access.
+    private static func loadData(_ item: PhotosPickerItem) async throws -> Data {
+        if !item.supportedContentTypes.isEmpty {
+            guard let d = try await item.loadTransferable(type: Data.self) else { throw ImagePrep.PrepError.unreadable }
+            return d
+        }
+        guard let id = item.itemIdentifier,
+              let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject else {
+            throw ImagePrep.PrepError.unreadable
+        }
+        let opts = PHImageRequestOptions()
+        opts.deliveryMode = .highQualityFormat
+        opts.isNetworkAccessAllowed = true
+        return try await withCheckedThrowingContinuation { cont in
+            PHImageManager.default().requestImageDataAndOrientation(for: asset, options: opts) { data, _, _, info in
+                if let data { cont.resume(returning: data) } else {
+                    cont.resume(throwing: (info?[PHImageErrorKey] as? Error) ?? ImagePrep.PrepError.unreadable)
+                }
+            }
+        }
+    }
+}
+
+/// New Question: the system photo library picker inline in the sheet, with Wisp's own Cancel and
+/// Send. Selection is ordered (the picker numbers it); Send closes the sheet at once and the
+/// photos are prepared in the conversation.
+struct NewQuestionView: View {
+    let onSent: (String) -> Void
+    @EnvironmentObject private var model: PhoneModel
+    @StateObject private var state: NewQuestionState
+    @Environment(\.dismiss) private var dismiss
+
+    init(onSent: @escaping (String) -> Void) {
+        self.onSent = onSent
+        _state = StateObject(wrappedValue: NewQuestionState(preselectedAssetIds: DebugHooks.takePreselectedLibrary()))
+    }
+
+    var body: some View {
+        NavigationStack {
+            // `photoLibrary: .shared()` so preselected items (the UI-test hook) can be shown;
+            // the picker itself needs no library permission.
+            PhotosPicker(selection: $state.selection, maxSelectionCount: model.limits.maxImages,
+                         selectionBehavior: .continuousAndOrdered, matching: .images,
+                         photoLibrary: .shared()) {
+                Text("Photos")
+            }
+            .photosPickerStyle(.inline)
+            // Wisp's toolbar has the only Cancel and Send.
+            .photosPickerDisabledCapabilities(.selectionActions)
+            .ignoresSafeArea(edges: .bottom)
+            .disabled(state.isSending)
+            // Top: the picker's own bar (filter, Show Selected, search) is at the bottom.
+            .safeAreaBar(edge: .top) {
+                if let e = state.error {
+                    Label(e, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 16))
+                        .padding(.horizontal)
+                        .padding(.vertical, 8)
+                        .accessibilityIdentifier("newQuestionError")
+                }
+            }
+            .navigationTitle("New Question")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }.disabled(state.isSending)
+                }
+                ToolbarItem(placement: .confirmationAction) {
+                    // Confirm role: the toolbar draws Send as the sheet's prominent (tinted) glass button.
+                    Button(role: .confirm) {
+                        state.send(model: model, onSent: onSent)
+                    } label: {
+                        if state.isSending { ProgressView() } else { Text("Send").bold().onAccentForeground() }
+                    }
+                    .disabled(!state.canSend)
+                    .accessibilityIdentifier("send")
+                }
+            }
+            .interactiveDismissDisabled(state.isSending)
         }
     }
 }
@@ -225,7 +357,6 @@ struct ComposeView: View {
                 }
                 .ignoresSafeArea()
             }
-            .onAppear { DebugHooks.fillCompose(state, limits: model.limits) }
         }
     }
 }

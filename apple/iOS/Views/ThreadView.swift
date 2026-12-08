@@ -126,11 +126,16 @@ private struct EntryView: View {
                 if case .notSent(let message, _) = r.phase {
                     Text(message).font(.footnote).foregroundStyle(.secondary)
                     HStack {
-                        Button("Retry") { model.retryUpload(r.clientTaskId) }
-                            .buttonStyle(.borderedProminent)
-                            .accessibilityIdentifier("retryUpload")
+                        // Retry re-sends the prepared body; without one (preparation never
+                        // finished) only Discard can work.
+                        if model.canRetryUpload(r.clientTaskId) {
+                            Button { model.retryUpload(r.clientTaskId) } label: { Text("Retry").onAccentForeground() }
+                                .buttonStyle(.borderedProminent)
+                                .accessibilityIdentifier("retryUpload")
+                        }
                         Button("Discard", role: .destructive) { model.discard(r.clientTaskId) }
                             .buttonStyle(.bordered)
+                            .accessibilityIdentifier("discardUpload")
                     }
                 }
             case .task(let t, let r):
@@ -237,6 +242,9 @@ private struct LocalThumb: View {
             Text("\(number)").font(.caption2.bold()).padding(4)
                 .background(Circle().fill(Color.accentColor)).foregroundStyle(.white).padding(3)
         }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Photo \(number)")
+        .accessibilityIdentifier("localPhoto-\(number)")
     }
 }
 
