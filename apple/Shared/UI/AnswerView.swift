@@ -396,35 +396,52 @@ struct OverflowHScroll<Content: View>: View {
         .background(GeometryReader { g in
             Color.clear.onAppear { viewWidth = g.size.width }.onChange(of: g.size.width) { _, w in viewWidth = w }
         })
+        // Fade the clipped content out completely under the badges so a badge never reads as a
+        // math symbol. A mask rather than a painted gradient: whatever surface the scroller sits
+        // on (page, answer card, code block) shows through unchanged.
+        .mask {
+            HStack(spacing: 0) {
+                if hidesLeading { MoreFade(leading: true) }
+                Rectangle()
+                if hidesTrailing { MoreFade(leading: false) }
+            }
+        }
         .overlay(alignment: .trailing) {
-            if contentWidth + minX > viewWidth + 2 { MoreChevron(systemName: "chevron.right", leading: false) }
+            if hidesTrailing { MoreChevron(systemName: "chevron.right") }
         }
         .overlay(alignment: .leading) {
-            if minX < -2 { MoreChevron(systemName: "chevron.left", leading: true) }
+            if hidesLeading { MoreChevron(systemName: "chevron.left") }
         }
+    }
+
+    private var hidesTrailing: Bool { contentWidth + minX > viewWidth + 2 }
+    private var hidesLeading: Bool { minX < -2 }
+}
+
+/// Mask strip at a clipped edge: opaque toward the content, fully transparent under the badge.
+private struct MoreFade: View {
+    let leading: Bool
+
+    var body: some View {
+        LinearGradient(stops: [.init(color: .black, location: 0),
+                               .init(color: .clear, location: 0.55),
+                               .init(color: .clear, location: 1)],
+                       startPoint: leading ? .trailing : .leading, endPoint: leading ? .leading : .trailing)
+            .frame(width: 34)
     }
 }
 
 private struct MoreChevron: View {
     let systemName: String
-    let leading: Bool
 
     var body: some View {
-        ZStack(alignment: leading ? .leading : .trailing) {
-            // Fade the clipped content out completely so the badge never reads as a math symbol.
-            LinearGradient(stops: [.init(color: Color.wispBackground.opacity(0), location: 0),
-                                   .init(color: Color.wispBackground, location: 0.55),
-                                   .init(color: Color.wispBackground, location: 1)],
-                           startPoint: leading ? .trailing : .leading, endPoint: leading ? .leading : .trailing)
-                .frame(width: 34)
-            Image(systemName: systemName)
-                .font(.system(size: 9, weight: .black))
-                .foregroundStyle(Color.black)
-                .frame(width: 17, height: 17)
-                .background(Circle().fill(Color.accentColor))
-        }
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+        Image(systemName: systemName)
+            .font(.system(size: 9, weight: .black))
+            .foregroundStyle(Color.black)
+            .frame(width: 17, height: 17)
+            .background(Circle().fill(Color.accentColor))
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
     }
 }
 
@@ -540,16 +557,6 @@ extension View {
         self.textSelection(.enabled)
         #else
         self
-        #endif
-    }
-}
-
-extension Color {
-    static var wispBackground: Color {
-        #if os(iOS)
-        Color(uiColor: .systemBackground)
-        #else
-        Color.black
         #endif
     }
 }

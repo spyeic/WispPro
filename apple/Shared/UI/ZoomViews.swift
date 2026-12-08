@@ -86,6 +86,36 @@ struct ZoomableImage: View {
     @State private var showHint = true
 
     var body: some View {
+        VStack(spacing: 0) {
+            imageArea
+            // Below the image area, not over it: the glass hint never covers the formula or
+            // figure. Its strip collapses when it fades out, and the image re-centers.
+            if showHint {
+                Text("Crown: zoom · Drag: pan")
+                    .font(.caption2)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                    .padding(.horizontal, 8)
+                    .padding(.vertical, 3)
+                    // A transient control-layer hint: system glass, which also handles Reduce
+                    // Transparency and Increase Contrast.
+                    .glassEffect(.regular, in: .capsule)
+                    .padding(.top, 2)
+                    .padding(.bottom, 6)
+                    .allowsHitTesting(false)
+                    .transition(.opacity)
+            }
+        }
+        .task {
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            withAnimation { showHint = false }
+        }
+        .background(Color.black.ignoresSafeArea())
+        .ignoresSafeArea(edges: .bottom)
+        .accessibilityLabel(label)
+    }
+
+    private var imageArea: some View {
         GeometryReader { geo in
             let box = CGSize(width: max(geo.size.width - 8, 1), height: max(geo.size.height - 8, 1))
             let fit = min(box.width / image.size.width, box.height / image.size.height)
@@ -115,37 +145,21 @@ struct ZoomableImage: View {
                     offset = clamp(offset, w: image.size.width * zoom, h: image.size.height * zoom, box: geo.size)
                     dragBase = offset
                 }
-                .onAppear {
-                    guard !configured else { return }
-                    configured = true
-                    zoom = start
-                    // Wide formulas start at their leading edge.
-                    let sw = image.size.width * start
-                    if sw > geo.size.width { offset = CGSize(width: (sw - geo.size.width) / 2, height: 0); dragBase = offset }
-                }
+                // Configure from the first real size: in a watchOS 27 sheet the first layout pass
+                // is zero-sized, which made figures start as a dot and shifted formulas right.
+                .onChange(of: geo.size, initial: true) { _, size in configure(for: size) }
         }
-        .overlay(alignment: .bottom) {
-            if showHint {
-                Text("Crown: zoom · Drag: pan")
-                    .font(.caption2)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.7)
-                    .foregroundStyle(.secondary)
-                    .padding(.horizontal, 8)
-                    .padding(.vertical, 2)
-                    .background(Capsule().fill(Color.black.opacity(0.75)))
-                    .padding(.bottom, 6)
-                    .allowsHitTesting(false)
-                    .transition(.opacity)
-            }
-        }
-        .task {
-            try? await Task.sleep(nanoseconds: 2_500_000_000)
-            withAnimation { showHint = false }
-        }
-        .background(Color.black.ignoresSafeArea())
-        .ignoresSafeArea(edges: .bottom)
-        .accessibilityLabel(label)
+    }
+
+    private func configure(for size: CGSize) {
+        guard !configured, size.width > 8, size.height > 8 else { return }
+        configured = true
+        let fit = min((size.width - 8) / image.size.width, (size.height - 8) / image.size.height)
+        let start = template ? max(fit, 1) : fit
+        zoom = start
+        // Wide formulas start at their leading edge.
+        let sw = image.size.width * start
+        if sw > size.width { offset = CGSize(width: (sw - size.width) / 2, height: 0); dragBase = offset }
     }
 
     private func clamp(_ o: CGSize, w: CGFloat, h: CGFloat, box: CGSize) -> CGSize {

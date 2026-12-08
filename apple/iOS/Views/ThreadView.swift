@@ -33,6 +33,8 @@ struct ThreadView: View {
                     }
                     .padding()
                 }
+                // Explicit: with .automatic the custom bar below got no edge effect at all.
+                .scrollEdgeEffectStyle(.soft, for: .bottom)
                 .environment(\.readingWidth, geo.size.width - 64)
                 .onAppear { if let last = entries.last { proxy.scrollTo(last.id, anchor: .top) } }
                 .onChange(of: entries.count) { _, _ in
@@ -43,7 +45,9 @@ struct ThreadView: View {
         .navigationTitle("Conversation")
         .navigationBarTitleDisplayMode(.inline)
         .refreshable { await model.reconcile() }
-        .safeAreaInset(edge: .bottom) { followUpBar }
+        // A bar, not an inset: the thread scrolls underneath it and the system draws the
+        // scroll-edge effect behind the glass controls.
+        .safeAreaBar(edge: .bottom) { followUpBar }
         .sheet(item: $zoom) { z in ZoomSheet(content: z) }
         .sheet(isPresented: $showCompose) {
             ComposeView(conversationId: conversationId, initialImages: composeImages) { _ in
@@ -53,32 +57,41 @@ struct ThreadView: View {
         }
     }
 
+    /// Floating glass controls over the thread: camera, the follow-up field and send, in one
+    /// container so the three pieces of glass are rendered together.
     private var followUpBar: some View {
-        HStack(alignment: .bottom, spacing: 8) {
-            Button {
-                composeImages = []
-                showCompose = true
-            } label: {
-                Image(systemName: "camera.fill").font(.title3)
+        GlassEffectContainer {
+            HStack(alignment: .bottom, spacing: 10) {
+                Button {
+                    composeImages = []
+                    showCompose = true
+                } label: {
+                    BarGlyph(systemName: "camera.fill")
+                }
+                .buttonStyle(.glass)
+                .buttonBorderShape(.circle)
+                .barControlTextSize()
+                .accessibilityLabel("Add photos")
+                TextField("Ask a follow-up…", text: $followUp, axis: .vertical)
+                    .lineLimit(1...4)
+                    .focused($focused)
+                    .accessibilityIdentifier("followUpField")
+                    .glassField()
+                Button {
+                    sendFollowUp()
+                } label: {
+                    BarGlyph(systemName: "arrow.up", weight: .semibold).onAccentForeground()
+                }
+                .buttonStyle(.glassProminent)
+                .buttonBorderShape(.circle)
+                .barControlTextSize()
+                .disabled(followUp.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                .accessibilityLabel("Send follow-up")
+                .accessibilityIdentifier("sendFollowUp")
             }
-            .accessibilityLabel("Add photos")
-            TextField("Ask a follow-up…", text: $followUp, axis: .vertical)
-                .lineLimit(1...4)
-                .textFieldStyle(.roundedBorder)
-                .focused($focused)
-                .accessibilityIdentifier("followUpField")
-            Button {
-                sendFollowUp()
-            } label: {
-                Image(systemName: "arrow.up.circle.fill").font(.title)
-            }
-            .disabled(followUp.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
-            .accessibilityLabel("Send follow-up")
-            .accessibilityIdentifier("sendFollowUp")
         }
         .padding(.horizontal)
         .padding(.vertical, 8)
-        .background(.bar)
     }
 
     private func sendFollowUp() {
@@ -133,8 +146,8 @@ private struct EntryView: View {
                         }
                         .accessibilityIdentifier("openAnswer")
                     }
-                    .padding(12)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color(uiColor: .secondarySystemBackground)))
+                    .padding(WispLayout.cardPadding)
+                    .background(WispLayout.cardShape.fill(Color(uiColor: .secondarySystemBackground)))
                 } else if let e = t.error {
                     FailureCard(task: t, error: e, record: r, reupload: reupload)
                 }
@@ -160,22 +173,22 @@ private struct FailureCard: View {
                 Button {
                     reupload(record.map { model.localImages($0.clientTaskId) } ?? [])
                 } label: {
-                    Label("Upload photos again", systemImage: "arrow.up.doc")
+                    Label("Upload photos again", systemImage: "arrow.up.doc").onAccentForeground()
                 }
                 .buttonStyle(.borderedProminent)
             } else {
                 Button {
                     do { try model.retryFailedTask(task) } catch { message = APIError.from(error).errorDescription }
                 } label: {
-                    Label("Retry", systemImage: "arrow.clockwise")
+                    Label("Retry", systemImage: "arrow.clockwise").onAccentForeground()
                 }
                 .buttonStyle(.borderedProminent)
                 .accessibilityIdentifier("retryTask")
             }
             if let message { Text(message).font(.footnote).foregroundStyle(.red) }
         }
-        .padding(12)
-        .background(RoundedRectangle(cornerRadius: 14).fill(Color.red.opacity(0.08)))
+        .padding(WispLayout.cardPadding)
+        .background(WispLayout.cardShape.fill(Color.red.opacity(0.08)))
     }
 }
 
@@ -203,8 +216,8 @@ private struct RequestBubble: View {
             }
             if let text, !text.isEmpty {
                 Text(text)
-                    .padding(.horizontal, 12).padding(.vertical, 8)
-                    .background(RoundedRectangle(cornerRadius: 14).fill(Color.accentColor.opacity(0.2)))
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .background(RoundedRectangle(cornerRadius: 19).fill(Color.accentColor.opacity(0.2)))
             }
         }
         .frame(maxWidth: .infinity, alignment: .trailing)
@@ -285,5 +298,58 @@ enum AnswerText {
             out.append(lines.joined(separator: "\n"))
         }
         return out.joined(separator: "\n\n")
+    }
+}
+
+/// Shared metrics of the floating glass controls and of the content cards that scroll under them.
+enum WispLayout {
+    /// Height of a one-line glass control (round buttons, the text field) in the bottom bars.
+    static let controlHeight: CGFloat = 44
+    /// Content cards. Inner 8 pt cards (final answer, notice) at this inset are concentric with them.
+    static let cardPadding: CGFloat = 12
+    static let cardShape = RoundedRectangle(cornerRadius: 20)
+}
+
+/// Glyph of a round glass button in a bottom bar, in a square box that grows with Dynamic Type.
+private struct BarGlyph: View {
+    let systemName: String
+    var weight: Font.Weight = .regular
+    @ScaledMetric(relativeTo: .title3) private var box: CGFloat = WispLayout.controlHeight - 16
+
+    var body: some View {
+        Image(systemName: systemName)
+            .font(.title3.weight(weight))
+            .frame(width: box, height: box)
+    }
+}
+
+/// Labels on accent-filled buttons (tinted glass, bordered prominent). The accent is a light cyan
+/// and white on it is about 1.9:1, so these labels are dark, like the overflow chevron in the
+/// answer renderer. Disabled, they take the system's dimmed style.
+private struct OnAccentForeground: ViewModifier {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func body(content: Content) -> some View {
+        content.foregroundStyle(isEnabled ? AnyShapeStyle(Color.black) : AnyShapeStyle(.tertiary))
+    }
+}
+
+extension View {
+    func onAccentForeground() -> some View { modifier(OnAccentForeground()) }
+
+    /// Round bar buttons stop growing at the largest standard text size (beyond it they would
+    /// squeeze the text field); a long press shows them in the Large Content Viewer instead.
+    func barControlTextSize() -> some View {
+        dynamicTypeSize(...DynamicTypeSize.xxxLarge).accessibilityShowsLargeContentViewer()
+    }
+
+    /// A text field drawn as a floating glass control. One line is a capsule; more lines keep the
+    /// same corner radius.
+    func glassField() -> some View {
+        self
+            .padding(.horizontal, 16)
+            .padding(.vertical, 11)
+            .frame(minHeight: WispLayout.controlHeight)
+            .glassEffect(.regular.interactive(), in: .rect(cornerRadius: WispLayout.controlHeight / 2))
     }
 }

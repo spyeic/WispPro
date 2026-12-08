@@ -103,6 +103,10 @@ xcodebuild -project Wisp.xcodeproj -scheme Wisp \
 | 真实模型（Codex CLI 0.170.0，ChatGPT 登录） | 三次调用成功。一次提交三张图得到正确答案，随后进行了纯文字追问 “Explain step 2.” 和生成坐标图的中文追问。 |
 | 真实本地模型 | Ollama 和 LM Studio 尚未实测。探测及报错逻辑已用假 provider 和桩程序测试。 |
 
+**2026-11-20 迁移复核。** 使用 Xcode 27.2（Swift 6.4.2 编译器，Swift 5 语言模式），在 iOS 27.2 的 iPhone 17 模拟器上重新运行了 `Wisp` 的 `clean build` 和 `test`，33 个单元测试全部通过。`WispE2E` 的 `build-for-testing` 成功，导入三张样例照片并连接假模式服务后运行 `test`，4 个 UI 测试全部通过，停服后单独重跑离线缓存用例也通过。`WispWatch` 在通用 watchOS 模拟器目标上通过了 `clean build`。迁移复核时本机还没有 watchOS 模拟器运行时，所以这一轮只编译了手表 App。当天稍后装上了 watchOS 27.2 运行时，手表 App 的运行检查见下一段。
+
+**2026-11-20 Liquid Glass 复核。** 两个 App 改用 Liquid Glass 后，`Wisp` 和 `WispWatch` 再次通过 `clean build`，项目的 Swift 源码没有警告。33 个单元测试全部通过，连接假模式服务后 4 个 UI 测试也全部通过。在 iPhone 17 模拟器上以演示模式检查了会话列表、会话页、完整答案、公式和代码放大页、新建题目和设置页，浅色和深色下都看过。会话列表、会话页和新建题目另外在开启“增强对比度”和“降低透明度”时，以及最大辅助功能字号（AX5）下检查过。手表 App 在 watchOS 27.2 模拟器的 Apple Watch SE 3（40 mm）和 Apple Watch Ultra 4（49 mm）上以演示模式运行，检查了答案列表、答案首屏、长公式、代码、配图、放大视图、多题跳转列表和失败任务。手表部分只是模拟器里的演示模式，没有配对，没有与 Mac 同步，也没有在真机上运行。
+
 **真机待验证**包括 iPhone 锁屏后手表经 iPhone 转发联网或通过自身 Wi-Fi 访问 Mac、iOS 后台唤醒与单次通知转到手表、解题超过 10 分钟或遇到低电量模式和强制退出 App 时的手表刷新，以及本地网络权限、明文 HTTP、签名与安装。逐项步骤见 [真机验证清单](apple/README.md#已验证与待验证)。
 
 ## 已知限制

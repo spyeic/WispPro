@@ -17,18 +17,20 @@ struct RootView: View {
                         .accessibilityLabel("Settings")
                     }
                 }
-                .safeAreaInset(edge: .bottom) {
+                // The primary action floats over the list as tinted glass; the list scrolls under it.
+                .safeAreaBar(edge: .bottom) {
                     Button {
                         nav.composing = true
                     } label: {
                         Label("New Question", systemImage: "camera.viewfinder")
                             .font(.headline)
+                            .onAccentForeground()
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
+                    .controlSize(.large)
                     .padding(.horizontal)
-                    .padding(.bottom, 8)
+                    .padding(.vertical, 8)
                     .accessibilityIdentifier("newQuestion")
                 }
                 .navigationDestination(for: Navigation.Route.self) { route in
@@ -93,6 +95,8 @@ struct ConversationListView: View {
             }
         }
         .refreshable { await model.reconcile(full: true) }
+        // Explicit: with .automatic the custom "New Question" bar got no edge effect at all.
+        .scrollEdgeEffectStyle(.soft, for: .bottom)
     }
 }
 

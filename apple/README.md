@@ -186,7 +186,22 @@ rm -rf apple/Fixtures && cp -R shared/fixtures apple/Fixtures
 
 ## 已验证与待验证
 
-已在模拟器（iOS 17.5 / watchOS 10.5）上验证：单元测试；两个 App 的无签名构建；假模式服务下 iPhone 选三张图、调整顺序、单次提交（Mac 只建了一个任务，收到的三张图顺序与调整后一致）、状态变化、答案页、纯文字追问、重启恢复、离线阅读、回到主屏后后台完成并只通知一次；手表通过 WatchConnectivity 收到配对信息、直接从 Mac 拉取并 ack（iPhone 显示 “On watch”）、停掉服务后离线阅读；41 mm 与 49 mm 手表上的分式、上下标、根号、负号、矩阵、长公式、代码和配图截图检查。
+2026-11-19 在模拟器（iOS 17.5 / watchOS 10.5）上验证：单元测试；两个 App 的无签名构建；假模式服务下 iPhone 选三张图、调整顺序、单次提交（Mac 只建了一个任务，收到的三张图顺序与调整后一致）、状态变化、答案页、纯文字追问、重启恢复、离线阅读、回到主屏后后台完成并只通知一次；手表通过 WatchConnectivity 收到配对信息、直接从 Mac 拉取并 ack（iPhone 显示 “On watch”）、停掉服务后离线阅读；41 mm 与 49 mm 手表上的分式、上下标、根号、负号、矩阵、长公式、代码和配图截图检查。
+
+2026-11-20 迁移后用 Xcode 27.2（Swift 6.4.2 编译器，Swift 5 语言模式）重新验证了以下项目。
+
+- `Wisp` 在 `platform=iOS Simulator,name=iPhone 17,OS=27.2` 上执行 `clean build` 和 `test`，构建成功并内嵌手表 App，33 个单元测试全部通过，无跳过。
+- `WispWatch` 在 `generic/platform=watchOS Simulator` 上执行 `clean build`，构建成功。迁移复核时本机还没有 watchOS 模拟器运行时，所以这一轮只编译了手表 App。当天稍后装上了 watchOS 27.2 运行时，手表 App 的运行检查见下一段。
+- `WispE2E` 在同一 iPhone 17 模拟器上执行 `build-for-testing` 和 `test`。导入三张样例照片并连接假模式服务后，4 个 UI 测试全部通过，无跳过。停服后单独重跑 `testC_OfflineShowsCachedAnswers`，缓存答案仍能打开。
+
+2026-11-20 两个 App 改用 Liquid Glass 后，用同一个 Xcode 27.2 又验证了以下项目。
+
+- `Wisp`（`platform=iOS Simulator,name=iPhone 17,OS=27.2`）和 `WispWatch`（`generic/platform=watchOS Simulator`）执行 `clean build`，均构建成功，项目的 Swift 源码没有警告。`WispWatch` 在 Apple Watch SE 3（40 mm）模拟器目标上也构建成功。
+- `Wisp` 执行 `test`，33 个单元测试全部通过，无跳过。
+- `WispE2E` 连接假模式服务后执行 `test`，4 个 UI 测试全部通过，无跳过。UI 测试代码没有改动。
+- iPhone 17 模拟器以演示模式（`-WispDemo YES`）截图检查了会话列表、会话页（打开时、内容滚到追问栏下方、弹出键盘）、失败任务、完整答案（顶部、滚动后、代码块）、公式和代码放大页、新建题目（空白、预填三张图、弹出键盘）和设置页，浅色和深色下都看过。会话列表、会话页和新建题目另外在开启“增强对比度”和“降低透明度”（字号 accessibility-large）时，以及最大辅助功能字号（AX5）下检查过。
+- 手表 App 在 watchOS 27.2 模拟器的 Apple Watch SE 3（40 mm）和 Apple Watch Ultra 4（49 mm）上以演示模式运行（`-WispDemo YES`，配合 `-WispOpen`、`-WispScroll`、`-WispZoom`），截图检查了答案列表、答案首屏（输入问题提示、题号和结论）、带“更多”标记的长公式、代码块、配图、公式和配图的放大视图（含操作提示）、失败任务和答案末尾。多题跳转列表没有对应的启动参数，是用一份临时加了自动打开开关的副本查看的，这个开关没有放进仓库。复查中发现放大视图在 watchOS 27.2 上初始缩放和位置不对（配图缩成一个点，宽公式偏向右侧），已修复，并在两种尺寸上复查过。
+- 手表部分只是模拟器里的演示模式：没有配对，没有与 Mac 同步，也没有在真机上运行。
 
 **待在真机上验证**（模拟器无法代表）：
 

@@ -97,30 +97,39 @@ struct ComposeView: View {
         _state = StateObject(wrappedValue: s)
     }
 
+    /// Floating glass controls over the photo list, grouped in one container.
     private var bottomBar: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            if let e = state.error {
-                Text(e).foregroundStyle(.red).font(.footnote)
-            }
-            HStack {
-                if UIImagePickerController.isSourceTypeAvailable(.camera) {
-                    Button { showCamera = true } label: { Label("Camera", systemImage: "camera") }
-                        .buttonStyle(.bordered)
+        GlassEffectContainer {
+            VStack(alignment: .leading, spacing: 10) {
+                if let e = state.error {
+                    Label(e, systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote)
+                        .foregroundStyle(.red)
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 8)
+                        .glassEffect(.regular, in: .rect(cornerRadius: 16))
                 }
-                PhotosPicker(selection: $pickerItems, maxSelectionCount: max(model.limits.maxImages - state.images.count, 1),
-                             selectionBehavior: .ordered, matching: .images) {
-                    Label("Photos", systemImage: "photo.on.rectangle")
+                HStack(spacing: 10) {
+                    if UIImagePickerController.isSourceTypeAvailable(.camera) {
+                        Button { showCamera = true } label: { Label("Camera", systemImage: "camera") }
+                            .buttonStyle(.glass)
+                    }
+                    PhotosPicker(selection: $pickerItems, maxSelectionCount: max(model.limits.maxImages - state.images.count, 1),
+                                 selectionBehavior: .ordered, matching: .images) {
+                        Label("Photos", systemImage: "photo.on.rectangle")
+                    }
+                    .buttonStyle(.glass)
+                    .accessibilityIdentifier("pickPhotos")
                 }
-                .buttonStyle(.bordered)
-                .accessibilityIdentifier("pickPhotos")
+                .controlSize(.large)
+                TextField(isFollowUp ? "Follow-up question" : "Add a note (optional)", text: $state.note, axis: .vertical)
+                    .lineLimit(1...4)
+                    .accessibilityIdentifier("note")
+                    .glassField()
             }
-            TextField(isFollowUp ? "Follow-up question" : "Add a note (optional)", text: $state.note, axis: .vertical)
-                .lineLimit(1...4)
-                .textFieldStyle(.roundedBorder)
-                .accessibilityIdentifier("note")
         }
-        .padding()
-        .background(.bar)
+        .padding(.horizontal)
+        .padding(.vertical, 8)
     }
 
     var body: some View {
@@ -167,17 +176,21 @@ struct ComposeView: View {
 
             }
             .environment(\.editMode, .constant(state.images.isEmpty ? .inactive : .active))
+            // Explicit: with .automatic the custom bar below got no edge effect at all.
+            .scrollEdgeEffectStyle(.soft, for: .bottom)
             // Outside the List: rows in edit mode (needed for drag-to-reorder) cannot take focus.
-            .safeAreaInset(edge: .bottom) { bottomBar }
+            // A bar, so the list scrolls under the glass with the system scroll-edge effect.
+            .safeAreaBar(edge: .bottom) { bottomBar }
             .navigationTitle(isFollowUp ? "Follow-up" : "New Question")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
                 ToolbarItem(placement: .confirmationAction) {
-                    Button {
+                    // Confirm role: the toolbar draws Send as the sheet's prominent (tinted) glass button.
+                    Button(role: .confirm) {
                         if state.send(model: model) { onSent(state.conversationId) }
                     } label: {
-                        if state.isSending { ProgressView() } else { Text("Send").bold() }
+                        if state.isSending { ProgressView() } else { Text("Send").bold().onAccentForeground() }
                     }
                     .disabled(!state.canSend)
                     .accessibilityIdentifier("send")
