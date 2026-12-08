@@ -110,6 +110,9 @@ targets:
       - path: Fixtures
         type: folder
         buildPhase: resources
+      - path: SamplePhotos
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: $(WISP_BUNDLE_PREFIX).WispTests
