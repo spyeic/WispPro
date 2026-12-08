@@ -33,11 +33,15 @@ final class AssetImageLoader: ObservableObject {
     /// The bitmap is resampled to exactly that size at the screen's integer scale: SwiftUI does
     /// not honour fractional UIImage scales (it drew such images up to 1.3x too large), and an
     /// image inside Text cannot be resized any other way.
-    func mathImage(_ asset: Asset, k: CGFloat) -> UIImage? {
-        let key = "\(asset.id)@\(k)" as NSString
+    func mathImage(_ asset: Asset, k: CGFloat, displayScale: CGFloat) -> UIImage? {
+        #if os(watchOS)
+        let screen = WKInterfaceDevice.current().screenScale
+        #else
+        let screen = displayScale
+        #endif
+        let key = "\(asset.id)@\(k)x\(screen)" as NSString
         if let img = cache.object(forKey: key) { return img }
         guard let base = baseImage(asset), let cg = base.cgImage else { return nil }
-        let screen = Self.screenScale
         let pw = max(1, Int((CGFloat(asset.width) * k * screen).rounded()))
         let ph = max(1, Int((CGFloat(asset.height) * k * screen).rounded()))
         guard let ctx = CGContext(data: nil, width: pw, height: ph, bitsPerComponent: 8, bytesPerRow: 0,
@@ -50,14 +54,6 @@ final class AssetImageLoader: ObservableObject {
         if asset.template { img = img.withRenderingMode(.alwaysTemplate) }
         cache.setObject(img, forKey: key)
         return img
-    }
-
-    static var screenScale: CGFloat {
-        #if os(watchOS)
-        WKInterfaceDevice.current().screenScale
-        #else
-        UIScreen.main.scale
-        #endif
     }
 
     /// A figure at its natural point size.

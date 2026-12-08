@@ -22,18 +22,18 @@ apple/
   UITests/                 端到端 UI 测试（需要先启动假模式的 Mac 服务）
 ```
 
-环境：Xcode 15.4，iOS 17 / watchOS 10 起，Swift 5.10。
+需要 Xcode 26.0 或更新版本。最低支持 iOS 26.0 和 watchOS 26.0，使用 Swift 5 语言模式（`SWIFT_VERSION = 5.0`）。
 
 ## 打开与构建
 
-直接打开 `Wisp.xcodeproj` 即可，不需要安装 XcodeGen。修改了 `project.yml` 或增删了源文件时再运行 `xcodegen generate`。
+直接打开 `Wisp.xcodeproj` 即可，不需要安装 XcodeGen。修改了 `project.yml` 或增删了源文件时再运行 `xcodegen generate`，本次迁移用 XcodeGen 2.48.0 核对过生成结果。
 
-命令行构建（模拟器，不签名）：
+以下命令使用 iOS 27.2 的 iPhone 17 模拟器和通用 watchOS 模拟器目标。使用其他 iOS 运行时时，按本机安装的模拟器调整 `-destination`。如果 `xcode-select` 指向命令行工具，可以先运行 `export DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer`。
 
 ```bash
 cd apple
-xcodebuild -project Wisp.xcodeproj -scheme Wisp      -destination 'generic/platform=iOS Simulator'     -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
-xcodebuild -project Wisp.xcodeproj -scheme WispWatch -destination 'generic/platform=watchOS Simulator' -derivedDataPath build/DerivedData CODE_SIGNING_ALLOWED=NO build
+xcodebuild -project Wisp.xcodeproj -scheme Wisp -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' -derivedDataPath build/DerivedData build
+xcodebuild -project Wisp.xcodeproj -scheme WispWatch -destination 'generic/platform=watchOS Simulator' -derivedDataPath build/DerivedData build
 ```
 
 `Wisp` scheme 会同时构建并内嵌手表 App。`build/` 已被 Git 忽略。
@@ -89,11 +89,11 @@ iPhone 端：`-WispAddress … -WispKey …`（写入配对），`-WispReset YES
 
 ## 运行测试
 
-单元测试（iOS 17.5 模拟器，不需要 Mac 服务）：
+单元测试使用 iOS 27.2 模拟器，无需启动 Mac 服务。
 
 ```bash
 cd apple
-xcodebuild -project Wisp.xcodeproj -scheme Wisp -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5' -derivedDataPath build/DerivedData test
+xcodebuild -project Wisp.xcodeproj -scheme Wisp -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' -derivedDataPath build/DerivedData test
 ```
 
 覆盖：服务端真实 fixture 的解码与资源尺寸校验、未知字段和未知块/行内类型的容忍、按 `task_id` 去重与旧 seq 不覆盖新数据、feed 游标（翻页、`since=0` 不跳过未读、服务端重置检测）、同一结果重复同步不产生变化、手表“所有资源落盘后才 ack”、资源缺失时不 ack、重试复用 `client_task_id`、双击只登记一次、multipart 保持图片顺序、纯文字追问、HEIC/PNG 转 JPEG 并满足服务端限制、每份答案最多一条通知、缓存按数量/字节淘汰且不淘汰正在显示的答案、状态映射（含“手表已收到”）。
@@ -109,20 +109,21 @@ PAIRING_KEY="$WISP_TEST_KEY" INFERENCE_MODE=fake FAKE_DELAY_SECONDS=6 \
   .venv/bin/python -m wisp_server serve --port 8799
 
 # 终端 2
-# 如果 iPhone 15 模拟器还没启动，先运行 xcrun simctl boot "iPhone 15"，等它进入主屏幕
 cd apple
+WISP_TEST_SIM="iPhone 17"
+xcrun simctl bootstatus "$WISP_TEST_SIM" -b
 for f in SamplePhotos/page1.jpg SamplePhotos/page2.jpg SamplePhotos/page3.jpg; do
-  xcrun simctl addmedia booted "$f"
+  xcrun simctl addmedia "$WISP_TEST_SIM" "$f"
   sleep 1
 done
-xcrun simctl privacy booted grant photos dev.wisp.Wisp
+xcrun simctl privacy "$WISP_TEST_SIM" grant photos dev.wisp.Wisp
 printf '粘贴终端 1 日志中的服务 URL（含 http:// 和端口）：'
 IFS= read -r WISP_TEST_ADDRESS
 printf '粘贴终端 1 打印的配对密钥：'
 IFS= read -r WISP_TEST_KEY
 TEST_RUNNER_WISP_ADDRESS="$WISP_TEST_ADDRESS" TEST_RUNNER_WISP_KEY="$WISP_TEST_KEY" \
   TEST_RUNNER_WISP_SHOTS="$PWD/build/screens/ios" \
-  xcodebuild -project Wisp.xcodeproj -scheme WispE2E -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5' -derivedDataPath build/DerivedData test
+  xcodebuild -project Wisp.xcodeproj -scheme WispE2E -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' -derivedDataPath build/DerivedData -parallel-testing-enabled NO test
 ```
 
 测试 A：三张图预填后用拖动把第 3 张移到第一位、填说明、连点两次发送 → 等待 → 解题中 → Mac 已完成 → 打开答案 → 发送纯文字追问 “Explain step 2.” 并等到第二份回复。测试 B：重新启动后从磁盘和 feed 找回会话。测试 C：停掉服务后运行，缓存答案仍可打开。测试 D：发送后立即回到主屏幕，答案完成时 App 在后台收到等待请求的结果并发出唯一的通知。截图写到 `TEST_RUNNER_WISP_SHOTS` 指定的目录。

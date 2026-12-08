@@ -3,7 +3,7 @@
 	archiveVersion = 1;
 	classes = {
 	};
-	objectVersion = 63;
+	objectVersion = 90;
 	objects = {
 
 /* Begin PBXBuildFile section */
@@ -100,14 +100,12 @@
 /* Begin PBXCopyFilesBuildPhase section */
 		489339BF56E7051E508A8BE2 /* Embed Watch Content */ = {
 			isa = PBXCopyFilesBuildPhase;
-			buildActionMask = 2147483647;
 			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
-			dstSubfolderSpec = 16;
+			dstSubfolder = Product;
 			files = (
 				ED60C256339C99035F2A08DE /* Wisp.app in Embed Watch Content */,
 			);
 			name = "Embed Watch Content";
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXCopyFilesBuildPhase section */
 
@@ -122,7 +120,7 @@
 		287134310C4BED24E4272788 /* AnswerListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerListView.swift; sourceTree = "<group>"; };
 		2A5A8AF24907FDDA07F4FAFF /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		30BE81CD9D9B74C17C4265A7 /* ImagePrep.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImagePrep.swift; sourceTree = "<group>"; };
-		325B4025CEE91B187FF7D362 /* WispTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = WispTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		325B4025CEE91B187FF7D362 /* WispTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WispTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		32B5B2A0A0B0C43CC42F06F3 /* DeliveryTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeliveryTests.swift; sourceTree = "<group>"; };
 		44FBCC533C0F8951C32A4D07 /* Fixtures */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Fixtures; sourceTree = SOURCE_ROOT; };
 		4C4B632B48461A751ACA870E /* APIClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = APIClient.swift; sourceTree = "<group>"; };
@@ -134,7 +132,7 @@
 		5E8D4AC98856AC513FFDDBF5 /* Notifier.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Notifier.swift; sourceTree = "<group>"; };
 		5FE8ACFD6F2D8F84FC9672E0 /* AnswerFooter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerFooter.swift; sourceTree = "<group>"; };
 		684CD7261552F8A23ABF5EBF /* TaskStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStore.swift; sourceTree = "<group>"; };
-		6AD9B6C4EA00C366FB1F74B3 /* WispUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = WispUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		6AD9B6C4EA00C366FB1F74B3 /* WispUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = WispUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		7920591460AD964B035A83F5 /* FixtureLoader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FixtureLoader.swift; sourceTree = "<group>"; };
 		8499D23271730CA1AD33254B /* WispApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WispApp.swift; sourceTree = "<group>"; };
 		8B53CE0E44C04C90AF71BD17 /* WatchSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchSession.swift; sourceTree = "<group>"; };
@@ -310,8 +308,6 @@
 				CEE4B90626C0CDDEA0B5086F /* PBXTargetDependency */,
 			);
 			name = WispUITests;
-			packageProductDependencies = (
-			);
 			productName = WispUITests;
 			productReference = 6AD9B6C4EA00C366FB1F74B3 /* WispUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
@@ -330,8 +326,6 @@
 				230756CBFC08B76830E33B4A /* PBXTargetDependency */,
 			);
 			name = Wisp;
-			packageProductDependencies = (
-			);
 			productName = Wisp;
 			productReference = 9419236D77396D53BBCDB867 /* Wisp.app */;
 			productType = "com.apple.product-type.application";
@@ -345,11 +339,7 @@
 			);
 			buildRules = (
 			);
-			dependencies = (
-			);
 			name = WispTests;
-			packageProductDependencies = (
-			);
 			productName = WispTests;
 			productReference = 325B4025CEE91B187FF7D362 /* WispTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
@@ -363,11 +353,7 @@
 			);
 			buildRules = (
 			);
-			dependencies = (
-			);
 			name = WispWatch;
-			packageProductDependencies = (
-			);
 			productName = WispWatch;
 			productReference = 0C383197BFECC700C7730D50 /* Wisp.app */;
 			productType = "com.apple.product-type.application";
@@ -379,7 +365,7 @@
 			isa = PBXProject;
 			attributes = {
 				BuildIndependentTargetsInParallel = YES;
-				LastUpgradeCheck = 1430;
+				LastUpgradeCheck = 2720;
 				TargetAttributes = {
 					867D9A09C13A532B2B77E4AA = {
 						DevelopmentTeam = "";
@@ -399,7 +385,6 @@
 				};
 			};
 			buildConfigurationList = AF08605E8F35CEAC70BF62BC /* Build configuration list for PBXProject "Wisp" */;
-			compatibilityVersion = "Xcode 15.3";
 			developmentRegion = en;
 			hasScannedForEncodings = 0;
 			knownRegions = (
@@ -408,6 +393,7 @@
 			);
 			mainGroup = B980EDE3FE52D6F007934D46;
 			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 90;
 			productRefGroup = B7756A2DAF10E6E2D9C5CA77 /* Products */;
 			projectDirPath = "";
 			projectRoot = "";
@@ -423,36 +409,29 @@
 /* Begin PBXResourcesBuildPhase section */
 		148294886E49288BCA001FA4 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
 			files = (
 				3E16C8A2190BB031181FE83D /* Assets.xcassets in Resources */,
 				33052AB5DA0502E602F7D1BF /* Fixtures in Resources */,
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 		7F82D177004FABE493EA9341 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
 			files = (
 				2B36CD18C966D4C3A1446F5F /* Fixtures in Resources */,
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 		FCFBC2DD2F37A7B9481D6068 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
-			buildActionMask = 2147483647;
 			files = (
 				3B2419D11E521D320E6075BB /* Assets.xcassets in Resources */,
 				19F4D41D727E7F7277ED8915 /* Fixtures in Resources */,
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		68A9681893182E3069B33399 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
 			files = (
 				3A5B53ECA787681581728AAC /* APIClient.swift in Sources */,
 				24FD7C4559C05859DF2D8393 /* DecodingTests.swift in Sources */,
@@ -472,19 +451,15 @@
 				B298CF388DE2F3DA5E3BE764 /* TestSupport.swift in Sources */,
 				B7941E78A0F2CD2D68F1085D /* WatchLink.swift in Sources */,
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 		6FAC864962605C873C6E7948 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
 			files = (
 				427EC3D172D5F396BF84CA46 /* PhoneFlowUITests.swift in Sources */,
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 		9D93DB780FFF4DC6180B4608 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
 			files = (
 				FAA86C160EC264FD4C714C55 /* APIClient.swift in Sources */,
 				435385B6D525C081D194C42A /* AnswerFooter.swift in Sources */,
@@ -513,11 +488,9 @@
 				0C0962A7238901221AF70B20 /* WispApp.swift in Sources */,
 				A0537E6299E1B9F23D2F8433 /* ZoomViews.swift in Sources */,
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 		B081AEA505BE52810CE86032 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
-			buildActionMask = 2147483647;
 			files = (
 				5FB14F0EC1E34D2D0E9E48E4 /* APIClient.swift in Sources */,
 				839635DF128B3363F4656BFA /* AnswerDetailView.swift in Sources */,
@@ -541,7 +514,6 @@
 				56725CD4AB4F87068B5A785E /* WispWatchApp.swift in Sources */,
 				76FEC578955E62C88E10F6CB /* ZoomViews.swift in Sources */,
 			);
-			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXSourcesBuildPhase section */
 
@@ -559,7 +531,7 @@
 /* End PBXTargetDependency section */
 
 /* Begin XCBuildConfiguration section */
-		17AD488277CED3D3F4DAAC67 /* Debug */ = {
+		17AD488277CED3D3F4DAAC67 /* Debug configuration for PBXNativeTarget "WispUITests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -576,7 +548,7 @@
 			};
 			name = Debug;
 		};
-		3497104FDA0713C623FCF888 /* Release */ = {
+		3497104FDA0713C623FCF888 /* Release configuration for PBXNativeTarget "WispWatch" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -587,18 +559,21 @@
 				PRODUCT_NAME = Wisp;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 4;
 			};
 			name = Release;
 		};
-		3498F71907768D50CCE6902E /* Release */ = {
+		3498F71907768D50CCE6902E /* Release configuration for PBXProject "Wisp" */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 5909EC037658B2EA2F6C6D4E /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -632,7 +607,7 @@
 				ENABLE_NS_ASSERTIONS = NO;
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
 				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
@@ -640,7 +615,8 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = NO;
 				MTL_FAST_MATH = YES;
@@ -648,12 +624,12 @@
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				SWIFT_STRICT_CONCURRENCY = minimal;
-				SWIFT_VERSION = 5.10;
-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				SWIFT_VERSION = 5.0;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Release;
 		};
-		5EC38959A6BC7F69B3AEE590 /* Debug */ = {
+		5EC38959A6BC7F69B3AEE590 /* Debug configuration for PBXNativeTarget "WispWatch" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -664,11 +640,13 @@
 				PRODUCT_NAME = Wisp;
 				SDKROOT = watchos;
 				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 4;
 			};
 			name = Debug;
 		};
-		7FCA432365544BB1B03D9352 /* Debug */ = {
+		7FCA432365544BB1B03D9352 /* Debug configuration for PBXNativeTarget "WispTests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -684,14 +662,15 @@
 			};
 			name = Debug;
 		};
-		804ABEB7077DA0CAF48FBF97 /* Debug */ = {
+		804ABEB7077DA0CAF48FBF97 /* Debug configuration for PBXProject "Wisp" */ = {
 			isa = XCBuildConfiguration;
 			baseConfigurationReference = 5909EC037658B2EA2F6C6D4E /* Signing.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
 				CLANG_ANALYZER_NONNULL = YES;
 				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
-				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
 				CLANG_CXX_LIBRARY = "libc++";
 				CLANG_ENABLE_MODULES = YES;
 				CLANG_ENABLE_OBJC_ARC = YES;
@@ -725,7 +704,7 @@
 				ENABLE_STRICT_OBJC_MSGSEND = YES;
 				ENABLE_TESTABILITY = YES;
 				ENABLE_USER_SCRIPT_SANDBOXING = YES;
-				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
 				GCC_DYNAMIC_NO_PIC = NO;
 				GCC_NO_COMMON_BLOCKS = YES;
 				GCC_OPTIMIZATION_LEVEL = 0;
@@ -739,7 +718,8 @@
 				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
 				GCC_WARN_UNUSED_FUNCTION = YES;
 				GCC_WARN_UNUSED_VARIABLE = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MARKETING_VERSION = 1.0;
 				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
 				MTL_FAST_MATH = YES;
@@ -748,12 +728,12 @@
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_STRICT_CONCURRENCY = minimal;
-				SWIFT_VERSION = 5.10;
-				WATCHOS_DEPLOYMENT_TARGET = 10.0;
+				SWIFT_VERSION = 5.0;
+				WATCHOS_DEPLOYMENT_TARGET = 26.0;
 			};
 			name = Debug;
 		};
-		90AEBF1A52E3D22BDAD454A2 /* Release */ = {
+		90AEBF1A52E3D22BDAD454A2 /* Release configuration for PBXNativeTarget "Wisp" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -768,11 +748,13 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "$(WISP_BUNDLE_PREFIX).Wisp";
 				PRODUCT_NAME = Wisp;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Release;
 		};
-		92B6B78203193C551A3553C7 /* Release */ = {
+		92B6B78203193C551A3553C7 /* Release configuration for PBXNativeTarget "WispUITests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -789,7 +771,7 @@
 			};
 			name = Release;
 		};
-		9F24D6DE2894481E15863DE2 /* Debug */ = {
+		9F24D6DE2894481E15863DE2 /* Debug configuration for PBXNativeTarget "Wisp" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
@@ -804,11 +786,13 @@
 				PRODUCT_BUNDLE_IDENTIFIER = "$(WISP_BUNDLE_PREFIX).Wisp";
 				PRODUCT_NAME = Wisp;
 				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
 				TARGETED_DEVICE_FAMILY = 1;
 			};
 			name = Debug;
 		};
-		B4A686A906F32DB24F661F73 /* Release */ = {
+		B4A686A906F32DB24F661F73 /* Release configuration for PBXNativeTarget "WispTests" */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				BUNDLE_LOADER = "$(TEST_HOST)";
@@ -830,46 +814,41 @@
 		4EE3D44D5EA5CE60EFA3E926 /* Build configuration list for PBXNativeTarget "WispWatch" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				5EC38959A6BC7F69B3AEE590 /* Debug */,
-				3497104FDA0713C623FCF888 /* Release */,
+				5EC38959A6BC7F69B3AEE590 /* Debug configuration for PBXNativeTarget "WispWatch" */,
+				3497104FDA0713C623FCF888 /* Release configuration for PBXNativeTarget "WispWatch" */,
 			);
-			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
 		65DC892F837408CEDD76D095 /* Build configuration list for PBXNativeTarget "WispTests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				7FCA432365544BB1B03D9352 /* Debug */,
-				B4A686A906F32DB24F661F73 /* Release */,
+				7FCA432365544BB1B03D9352 /* Debug configuration for PBXNativeTarget "WispTests" */,
+				B4A686A906F32DB24F661F73 /* Release configuration for PBXNativeTarget "WispTests" */,
 			);
-			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
 		AF08605E8F35CEAC70BF62BC /* Build configuration list for PBXProject "Wisp" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				804ABEB7077DA0CAF48FBF97 /* Debug */,
-				3498F71907768D50CCE6902E /* Release */,
+				804ABEB7077DA0CAF48FBF97 /* Debug configuration for PBXProject "Wisp" */,
+				3498F71907768D50CCE6902E /* Release configuration for PBXProject "Wisp" */,
 			);
-			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
 		B8DFA87382098748604E6D2F /* Build configuration list for PBXNativeTarget "WispUITests" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				17AD488277CED3D3F4DAAC67 /* Debug */,
-				92B6B78203193C551A3553C7 /* Release */,
+				17AD488277CED3D3F4DAAC67 /* Debug configuration for PBXNativeTarget "WispUITests" */,
+				92B6B78203193C551A3553C7 /* Release configuration for PBXNativeTarget "WispUITests" */,
 			);
-			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
 		DB7B583FB74B1FCF01BEC40C /* Build configuration list for PBXNativeTarget "Wisp" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
-				9F24D6DE2894481E15863DE2 /* Debug */,
-				90AEBF1A52E3D22BDAD454A2 /* Release */,
+				9F24D6DE2894481E15863DE2 /* Debug configuration for PBXNativeTarget "Wisp" */,
+				90AEBF1A52E3D22BDAD454A2 /* Release configuration for PBXNativeTarget "Wisp" */,
 			);
-			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Debug;
 		};
 /* End XCConfigurationList section */

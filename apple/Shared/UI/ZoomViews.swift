@@ -7,6 +7,7 @@ struct ZoomSheet: View {
     let content: ZoomContent
     @EnvironmentObject private var loader: AssetImageLoader
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         #if os(iOS)
@@ -30,7 +31,7 @@ struct ZoomSheet: View {
         switch content {
         case .math(let list):
             let images: [(UIImage, String)] = list.compactMap { m in
-                guard let a = m.asset, let img = loader.mathImage(a, k: k) else { return nil }
+                guard let a = m.asset, let img = loader.mathImage(a, k: k, displayScale: displayScale) else { return nil }
                 return (img, m.plain)
             }
             if images.isEmpty {

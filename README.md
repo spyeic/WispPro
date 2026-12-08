@@ -28,7 +28,7 @@ Wisp 是一套供个人在局域网使用的图片解题工具。在 iPhone 上�
 
 ### 1. 准备环境
 
-- Mac 上准备 Python 3.11 或更新版本，以及能构建目标系统的 Xcode。项目基于 Xcode 15.4，最低支持 iOS 17 和 watchOS 10。较新的真机系统可能需要更新 Xcode 和 macOS。
+- Mac 上准备 Python 3.11 或更新版本，以及 Xcode 26.0 或更新版本。客户端最低支持 iOS 26.0 和 watchOS 26.0，使用 Swift 5 语言模式。较新的真机系统可能需要更新 Xcode 和 macOS。
 - 两种真实推理模式都需要 Codex CLI。默认模式需要 ChatGPT 登录，本地模式还需要 Ollama 或 LM Studio 及支持多图的视觉模型。假模式和演示模式可以跳过这些模型准备。
 - 真机安装需要在 Xcode 中登录 Apple 账户，并准备已配对的 iPhone 和 Apple Watch。只想先看效果，可以直接用模拟器试[演示和假模式](#5-无需模型账户的两种试用方式)。
 
@@ -83,12 +83,12 @@ cd server
 ./scripts/smoke_fake.sh
 ```
 
-回到仓库根目录，运行 App 单元测试。目标是已安装 iOS 17.5 runtime 的 iPhone 15 模拟器。
+回到仓库根目录，运行 App 单元测试。以下命令以已安装 iOS 27.2 运行时的 iPhone 17 模拟器为目标。使用其他运行时时，按本机安装的模拟器调整 `-destination`。
 
 ```bash
 cd apple
 xcodebuild -project Wisp.xcodeproj -scheme Wisp \
-  -destination 'platform=iOS Simulator,name=iPhone 15,OS=17.5' \
+  -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' \
   -derivedDataPath build/DerivedData test
 ```
 

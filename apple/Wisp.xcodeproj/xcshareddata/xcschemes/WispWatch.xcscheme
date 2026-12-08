@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Scheme
-   LastUpgradeVersion = "1430"
+   LastUpgradeVersion = "2720"
    version = "1.3">
    <BuildAction
       parallelizeBuildables = "YES"
@@ -55,7 +55,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "EE66910F5E0106077C6E81D6"
             BuildableName = "Wisp.app"
-            BlueprintName = "WispWatch"
             ReferencedContainer = "container:Wisp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>
@@ -72,7 +71,6 @@
             BuildableIdentifier = "primary"
             BlueprintIdentifier = "EE66910F5E0106077C6E81D6"
             BuildableName = "Wisp.app"
-            BlueprintName = "WispWatch"
             ReferencedContainer = "container:Wisp.xcodeproj">
          </BuildableReference>
       </BuildableProductRunnable>

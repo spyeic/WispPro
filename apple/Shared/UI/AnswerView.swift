@@ -227,6 +227,7 @@ struct InlineFlowView: View {
     @EnvironmentObject private var loader: AssetImageLoader
     @Environment(\.readingWidth) private var readingWidth
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.displayScale) private var displayScale
 
     private enum Run {
         case text([Inline])
@@ -269,7 +270,7 @@ struct InlineFlowView: View {
         while i < inlines.count {
             let inline = inlines[i]
             if case .math(let m) = inline, let a = m.asset, CGFloat(a.width) * k > readingWidth - 6,
-               loader.mathImage(a, k: k) != nil {
+               loader.mathImage(a, k: k, displayScale: displayScale) != nil {
                 if !current.isEmpty { runs.append(.text(current)); current = [] }
                 // Keep "," ":" "." right after the formula instead of alone on the next line.
                 var trailing: String?
@@ -300,14 +301,16 @@ struct InlineFlowView: View {
         for inline in part {
             switch inline {
             case .text(let s):
-                t = t + Text(verbatim: s)
+                t = Text("\(t)\(Text(verbatim: s))")
             case .math(let m):
-                if let a = m.asset, let img = loader.mathImage(a, k: k) {
-                    t = t + Text(Image(uiImage: img).renderingMode(a.template ? .template : .original))
+                let formula: Text
+                if let a = m.asset, let img = loader.mathImage(a, k: k, displayScale: displayScale) {
+                    formula = Text(Image(uiImage: img).renderingMode(a.template ? .template : .original))
                         .baselineOffset(-CGFloat(a.baseline) * k)
                 } else {
-                    t = t + Text(verbatim: m.plain).font(.system(.body, design: .monospaced))
+                    formula = Text(verbatim: m.plain).font(.system(.body, design: .monospaced))
                 }
+                t = Text("\(t)\(formula)")
             case .unknown:
                 break
             }
@@ -326,11 +329,12 @@ struct DisplayMathView: View {
     @EnvironmentObject private var loader: AssetImageLoader
     @Environment(\.readingWidth) private var readingWidth
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         let k = AssetImageLoader.mathScale(bodySize: AssetImageLoader.bodySize)
         Group {
-            if let a = math.asset, let img = loader.mathImage(a, k: k) {
+            if let a = math.asset, let img = loader.mathImage(a, k: k, displayScale: displayScale) {
                 let size = img.size
                 let line = HStack(alignment: .firstTextBaseline, spacing: 1) {
                     Image(uiImage: img)
@@ -380,7 +384,7 @@ struct OverflowHScroll<Content: View>: View {
             content
                 .fixedSize(horizontal: true, vertical: true)
                 .background(GeometryReader { g in
-                    // Preferences do not leave a ScrollView on watchOS 10; track with state instead.
+                    // State tracking was added because preferences did not propagate out of this scroll view on watchOS 10.
                     Color.clear
                         .onAppear { contentWidth = g.size.width; minX = g.frame(in: .named(space)).minX }
                         .onChange(of: g.size.width) { _, w in contentWidth = w }
