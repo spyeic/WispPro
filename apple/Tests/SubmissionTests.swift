@@ -195,3 +195,267 @@ final class SubmissionTests: XCTestCase {
         XCTAssertEqual(CGImageSourceGetType(src) as String?, UTType.jpeg.identifier)
     }
 }
+
+/// A direct upload the test answers by hand.
+private final class DirectGate: @unchecked Sendable {
+    private let lock = NSLock()
+    private var waiting: [CheckedContinuation<Data, Error>] = []
+    private var cancelledFlags: [Bool] = []
+
+    var calls: Int { lock.withLock { waiting.count } }
+    func wasCancelled(_ i: Int) -> Bool { lock.withLock { cancelledFlags[i] } }
+
+    func send() async throws -> Data {
+        let index = lock.withLock { () -> Int in cancelledFlags.append(false); return cancelledFlags.count - 1 }
+        return try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { c in lock.withLock { waiting.append(c) } }
+        } onCancel: {
+            lock.withLock { cancelledFlags[index] = true }
+        }
+    }
+
+    /// Answers call `i` (the test always answers every call, also cancelled ones, as a late reply).
+    func answer(_ i: Int, _ result: Result<Data, Error>) {
+        let c = lock.withLock { waiting[i] }
+        c.resume(with: result)
+    }
+}
+
+@MainActor
+final class UploadCoordinatorTests: XCTestCase {
+    private var gate = DirectGate()
+    private var started: [String] = []
+    private var cancelledBackground: [String] = []
+    private var expire: (@MainActor () -> Void)?
+    private var assertionsBegun = 0
+    private var assertionsEnded = 0
+    private var refuseAssertion = false
+    private var book = SubmissionBook()
+    private var accepted: [String] = []
+    private var failed: [APIError] = []
+    private var coordinator: UploadCoordinator!
+
+    private let request = URLRequest(url: URL(string: "http://127.0.0.1:8799/v1/tasks")!)
+    private let body = URL(fileURLWithPath: "/tmp/c1.body")
+
+    override func setUp() async throws {
+        let gate = self.gate
+        coordinator = UploadCoordinator(effects: .init(
+            sendDirect: { _, _ in try await gate.send() },
+            startBackground: { [unowned self] id, _, _ in started.append(id) },
+            cancelBackground: { [unowned self] id in cancelledBackground.append(id) },
+            beginAssertion: { [unowned self] _, onExpire in
+                guard !refuseAssertion else { return nil }
+                assertionsBegun += 1
+                expire = onExpire
+                var ended = false
+                return { [unowned self] in
+                    if !ended { ended = true; assertionsEnded += 1 }
+                }
+            }))
+        // The same bookkeeping PhoneModel does with the outcomes.
+        coordinator.onAccepted = { [unowned self] id, task in
+            accepted.append(task.taskId)
+            book.markAccepted(id, taskId: task.taskId)
+        }
+        coordinator.onFailed = { [unowned self] id, error in
+            failed.append(error)
+            book.markNotSent(id, message: error.errorDescription ?? "", retryable: error.isTransient)
+        }
+        book.register(SubmissionRecord(clientTaskId: "c1", conversationId: "v1", text: nil, imageCount: 1,
+                                       createdAt: Date(), phase: .uploading, contentType: "multipart/form-data; boundary=b"))
+    }
+
+    private func until(_ what: String, _ condition: () -> Bool) async {
+        for _ in 0..<400 where !condition() { try? await Task.sleep(for: .milliseconds(5)) }
+        XCTAssertTrue(condition(), "timed out waiting for \(what)")
+    }
+
+    /// Lets queued main-actor work run, for checking that something did NOT happen.
+    private func settle() async {
+        for _ in 0..<20 { await Task.yield() }
+        try? await Task.sleep(for: .milliseconds(30))
+    }
+
+    private func reply(taskId: String = "t1") -> Data {
+        Data(#"{"task": \#(ContractSample.task(id: taskId, status: "queued", clientTaskId: "c1"))}"#.utf8)
+    }
+
+    private func task(_ id: String = "t1") throws -> WispTask {
+        try ContractSample.decodeTask(ContractSample.task(id: id, status: "queued", clientTaskId: "c1"))
+    }
+
+    private func startDirect() async {
+        coordinator.start("c1", request: request, bodyURL: body)
+        await until("the direct upload") { gate.calls == 1 }
+    }
+
+    func testDirectSuccessIsAcceptedWithoutTheBackgroundSession() async throws {
+        await startDirect()
+        coordinator.start("c1", request: request, bodyURL: body) // double tap / reconcile meanwhile
+        XCTAssertEqual(coordinator.route("c1"), .direct)
+        XCTAssertTrue(coordinator.isUploadingDirectly("c1"))
+        gate.answer(0, .success(reply()))
+        await until("acceptance") { !accepted.isEmpty }
+        await settle()
+        XCTAssertEqual(gate.calls, 1, "one direct upload per submission at a time")
+        XCTAssertEqual(accepted, ["t1"])
+        XCTAssertTrue(started.isEmpty, "the background session is not used")
+        XCTAssertEqual(cancelledBackground, ["c1"], "a background copy still in flight is dropped")
+        XCTAssertEqual(book["c1"]?.phase, .accepted(taskId: "t1"))
+        XCTAssertNil(coordinator.route("c1"))
+        XCTAssertEqual(assertionsBegun, 1)
+        XCTAssertEqual(assertionsEnded, 1, "the keep-running assertion ends with the upload")
+        coordinator.start("c1", request: request, bodyURL: body)
+        await settle()
+        XCTAssertEqual(gate.calls, 1, "an accepted submission is never sent again")
+    }
+
+    func testNetworkFailureFallsBackToTheBackgroundSession() async throws {
+        await startDirect()
+        gate.answer(0, .failure(URLError(.networkConnectionLost)))
+        await until("the handover") { !started.isEmpty }
+        XCTAssertEqual(started, ["c1"])
+        XCTAssertEqual(coordinator.route("c1"), .background)
+        XCTAssertTrue(failed.isEmpty, "still on its way")
+        XCTAssertEqual(book["c1"]?.phase, .uploading)
+        XCTAssertEqual(assertionsEnded, 1)
+        coordinator.backgroundFinished("c1", .success(try task()))
+        XCTAssertEqual(accepted, ["t1"])
+        XCTAssertEqual(book["c1"]?.phase, .accepted(taskId: "t1"))
+    }
+
+    func testFallbackFailureEndsNotSent() async throws {
+        await startDirect()
+        gate.answer(0, .failure(URLError(.timedOut)))
+        await until("the handover") { !started.isEmpty }
+        coordinator.backgroundFinished("c1", .failure(URLError(.cancelled)))
+        XCTAssertTrue(failed.isEmpty, "a cancellation is not an outcome")
+        coordinator.backgroundFinished("c1", .failure(URLError(.timedOut)))
+        XCTAssertEqual(failed, [.transport("The Mac did not answer in time.")])
+        XCTAssertEqual(book["c1"]?.phase, .notSent(message: "The Mac did not answer in time.", retryable: true))
+    }
+
+    func testExpiryCancelsTheDirectUploadAndHandsOver() async throws {
+        await startDirect()
+        expire?()
+        XCTAssertEqual(started, ["c1"], "handed over before the time runs out")
+        XCTAssertEqual(coordinator.route("c1"), .background)
+        XCTAssertEqual(assertionsEnded, 1)
+        await until("the cancellation") { gate.wasCancelled(0) }
+        // A late reply of the cancelled upload changes nothing.
+        gate.answer(0, .failure(URLError(.cancelled)))
+        await settle()
+        XCTAssertTrue(accepted.isEmpty && failed.isEmpty)
+        XCTAssertEqual(book["c1"]?.phase, .uploading)
+        coordinator.backgroundFinished("c1", .success(try task()))
+        XCTAssertEqual(accepted, ["t1"])
+        expire?() // a second expiry call is harmless
+        XCTAssertEqual(started, ["c1"])
+    }
+
+    func testNoBackgroundTimeLeftGoesStraightToTheBackgroundSession() async {
+        refuseAssertion = true
+        coordinator.start("c1", request: request, bodyURL: body)
+        await settle()
+        XCTAssertEqual(gate.calls, 0)
+        XCTAssertEqual(started, ["c1"])
+    }
+
+    func testDuplicateAnswersFromBothPathsCountOnce() async throws {
+        // A background upload left from before (relaunch, earlier fallback) and a direct one from
+        // the foreground reconcile: the Mac returns the same task to both.
+        await startDirect()
+        coordinator.backgroundFinished("c1", .success(try task()))
+        XCTAssertEqual(accepted, ["t1"])
+        XCTAssertFalse(coordinator.isUploadingDirectly("c1"))
+        XCTAssertEqual(assertionsEnded, 1)
+        await until("the direct cancellation") { gate.wasCancelled(0) }
+        gate.answer(0, .success(reply())) // the direct reply arrives anyway
+        coordinator.backgroundFinished("c1", .success(try task()))
+        coordinator.backgroundFinished("c1", .failure(URLError(.timedOut)))
+        await settle()
+        XCTAssertEqual(accepted, ["t1"], "one acceptance, so one wait, one status update")
+        XCTAssertTrue(failed.isEmpty)
+        XCTAssertEqual(book["c1"]?.phase, .accepted(taskId: "t1"))
+    }
+
+    func testDirectWinsAndALateBackgroundAnswerIsDropped() async throws {
+        coordinator.backgroundFinished("c9", .failure(URLError(.cancelled))) // unrelated, ignored
+        await startDirect()
+        gate.answer(0, .success(reply()))
+        await until("acceptance") { !accepted.isEmpty }
+        coordinator.backgroundFinished("c1", .failure(URLError(.cancelled))) // the copy we cancelled
+        coordinator.backgroundFinished("c1", .success(try task()))
+        XCTAssertEqual(accepted, ["t1"])
+        XCTAssertTrue(failed.isEmpty)
+    }
+
+    func testBackgroundFailureWhileDirectRunsWaitsForTheDirectAnswer() async throws {
+        await startDirect()
+        coordinator.backgroundFinished("c1", .failure(URLError(.timedOut)))
+        XCTAssertTrue(failed.isEmpty, "the running direct upload decides")
+        gate.answer(0, .success(reply()))
+        await until("acceptance") { !accepted.isEmpty }
+        XCTAssertEqual(book["c1"]?.phase, .accepted(taskId: "t1"))
+    }
+
+    func testDefiniteFailuresEndNotSentWithTheReason() async throws {
+        let cases: [(Error, String, Bool)] = [
+            (URLError(.cannotConnectToHost), "Cannot reach the Mac. Is the Wisp service running and on the same network?", true),
+            (URLError(.appTransportSecurityRequiresSecureConnection), "App Transport Security blocked the HTTP connection.", true),
+            (APIError.http(status: 413, code: "too_large", message: "The photos are too large."), "The photos are too large.", false),
+            (APIError.http(status: 401, code: "unauthorized", message: ""), "The pairing key was rejected (401).", false),
+        ]
+        for (i, (error, message, retryable)) in cases.enumerated() {
+            if i > 0 { _ = book.beginRetry("c1") }
+            coordinator.start("c1", request: request, bodyURL: body)
+            await until("direct call \(i + 1)") { gate.calls == i + 1 }
+            gate.answer(i, .failure(error))
+            await until("failure \(i + 1)") { failed.count == i + 1 }
+            XCTAssertEqual(book["c1"]?.phase, .notSent(message: message, retryable: retryable))
+            XCTAssertNil(coordinator.route("c1"))
+        }
+        XCTAssertTrue(started.isEmpty, "the background session would fail the same way")
+        XCTAssertEqual(cancelledBackground, Array(repeating: "c1", count: cases.count))
+        XCTAssertEqual(assertionsEnded, cases.count)
+        XCTAssertNotNil(book.beginRetry("c1"), "Retry still works")
+    }
+
+    func testUnreadableReplyIsNotSent() async {
+        await startDirect()
+        gate.answer(0, .success(Data("<html>".utf8)))
+        await until("failure") { !failed.isEmpty }
+        XCTAssertEqual(failed, [.decoding("upload reply")])
+        XCTAssertTrue(started.isEmpty)
+    }
+
+    func testDiscardStopsBothPaths() async throws {
+        await startDirect()
+        coordinator.cancel("c1")
+        book.remove("c1")
+        XCTAssertEqual(cancelledBackground, ["c1"])
+        XCTAssertEqual(assertionsEnded, 1)
+        await until("the cancellation") { gate.wasCancelled(0) }
+        gate.answer(0, .failure(URLError(.cancelled)))
+        await settle()
+        XCTAssertTrue(started.isEmpty && accepted.isEmpty && failed.isEmpty)
+        XCTAssertNil(book["c1"])
+    }
+
+    func testClassification() {
+        typealias C = UploadCoordinator
+        XCTAssertEqual(C.classify(URLError(.timedOut)), .network)
+        XCTAssertEqual(C.classify(URLError(.networkConnectionLost)), .network)
+        XCTAssertEqual(C.classify(URLError(.notConnectedToInternet)), .network)
+        XCTAssertEqual(C.classify(URLError(.dataNotAllowed)), .network)
+        XCTAssertEqual(C.classify(URLError(.cannotConnectToHost)), .definite)
+        XCTAssertEqual(C.classify(URLError(.cannotFindHost)), .definite)
+        XCTAssertEqual(C.classify(URLError(.appTransportSecurityRequiresSecureConnection)), .definite)
+        XCTAssertEqual(C.classify(URLError(.fileDoesNotExist)), .definite)
+        XCTAssertEqual(C.classify(APIError.http(status: 503, code: "busy", message: "")), .definite)
+        XCTAssertEqual(C.classify(APIError.transport("x")), .network)
+        XCTAssertEqual(C.classify(URLError(.cancelled)), .cancelled)
+        XCTAssertEqual(C.classify(CancellationError()), .cancelled)
+    }
+}

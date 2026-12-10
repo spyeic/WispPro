@@ -129,6 +129,22 @@ final class PhoneFlowUITests: XCTestCase {
         XCTAssertTrue(preparing.waitForExistence(timeout: 2), "no preparing state right after Send")
         shot("ios-02-thread-preparing")
 
+        // Preparation finished: the upload goes out directly, so the Mac has the task within
+        // seconds, not whenever the system gets round to a background transfer.
+        let preparingGone = expectation(for: NSPredicate(format: "exists == false"), evaluatedWith: preparing)
+        wait(for: [preparingGone], timeout: 30)
+        let prepared = Date()
+        var reachedAfter: TimeInterval?
+        while reachedAfter == nil && Date().timeIntervalSince(prepared) < 20 {
+            if try !macTasks(createdSince: started).isEmpty {
+                reachedAfter = Date().timeIntervalSince(prepared)
+            } else {
+                usleep(250_000)
+            }
+        }
+        let reached = try XCTUnwrap(reachedAfter, "the task did not reach the Mac within 20 s of preparation finishing")
+        XCTAssertLessThan(reached, 5, "the task reached the Mac \(reached) s after preparation finished")
+
         // Status progression: preparing → uploading / waiting / solving → "Done on Mac" (or "On
         // watch" when a watch already acked).
         let progress = app.descendants(matching: .any).matching(NSPredicate(format: "identifier IN %@", ["state-Uploading", "state-Waiting", "state-Solving"])).firstMatch

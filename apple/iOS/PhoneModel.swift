@@ -11,6 +11,7 @@ final class PhoneModel: ObservableObject {
     let store: TaskStore
     let loader: AssetImageLoader
     private(set) var syncer: FeedSyncer!
+    private(set) var uploads: UploadCoordinator!
     let notifyGuard = NotifyGuard()
 
     @Published private(set) var book: SubmissionBook
@@ -36,6 +37,18 @@ final class PhoneModel: ObservableObject {
         // launch was cut off by a kill and would otherwise show "Preparing…" forever.
         if !book.recoverInterruptedPreparations(message: Self.interruptedMessage).isEmpty { saveBook() }
         syncer = FeedSyncer(store: store, device: .phone) { [weak self] in self?.client() }
+        uploads = UploadCoordinator(effects: .init(
+            sendDirect: { request, bodyURL in try await DirectUpload.send(request, bodyURL: bodyURL) },
+            startBackground: { id, request, bodyURL in
+                BackgroundTransfer.shared.upload(clientTaskId: id, request: request, bodyURL: bodyURL)
+            },
+            cancelBackground: { id in BackgroundTransfer.shared.cancelUpload(clientTaskId: id) },
+            beginAssertion: { name, onExpire in
+                let assertion = BackgroundAssertion(name: name, onExpire: onExpire)
+                return assertion.isActive ? { assertion.end() } : nil
+            }))
+        uploads.onAccepted = { [weak self] id, task in self?.uploadAccepted(clientTaskId: id, task: task) }
+        uploads.onFailed = { [weak self] id, error in self?.uploadFailed(clientTaskId: id, error: error) }
         loader.fetcher = { [weak self] asset in
             guard let client = self?.client() else { return nil }
             return try? await client.asset(asset)
@@ -89,7 +102,15 @@ final class PhoneModel: ObservableObject {
                                       imageCount: images.count, createdAt: Date(), phase: .uploading,
                                       contentType: contentType, attempts: 1, lastAttemptAt: Date())
         mutateBook { $0.register(record) }
-        BackgroundTransfer.shared.upload(record: record, bodyURL: bodyURL, client: client)
+        startUpload(record, bodyURL: bodyURL, client: client)
+    }
+
+    /// Sends the body directly now, with the background session as fallback (`UploadCoordinator`).
+    private func startUpload(_ record: SubmissionRecord, bodyURL: URL, client: APIClient) {
+        var request = client.request("/v1/tasks", method: "POST", timeout: 60)
+        request.setValue(record.contentType, forHTTPHeaderField: "Content-Type")
+        uploads.start(record.clientTaskId, request: request, bodyURL: bodyURL)
+        ensurePolling()
     }
 
     /// Writes the local photo copies (for the thread view and for re-uploading after
@@ -124,8 +145,8 @@ final class PhoneModel: ObservableObject {
 
     /// New Question's Send. Registers the submission at once in the preparing phase (so the sheet
     /// can close and the conversation shows it), then loads and converts the photos in `sources`
-    /// order (the upload order) and hands the body to the background session, all under a UIKit
-    /// background-task assertion so locking the phone right after Send still reaches the upload.
+    /// order (the upload order) and starts the upload, all under a UIKit background-task assertion
+    /// so locking the phone right after Send still reaches the upload (which holds its own).
     /// Throws, without registering anything, only for what can be checked up front (not paired).
     /// A repeated call with the same `clientTaskId` (double tap) does nothing.
     func submitNewQuestion(clientTaskId: String, conversationId: String, sources: [PhotoSource]) throws {
@@ -195,7 +216,7 @@ final class PhoneModel: ObservableObject {
         var updated: SubmissionRecord?
         mutateBook { updated = $0.finishPreparing(clientTaskId, imageCount: images.count, contentType: contentType) }
         guard let u = updated else { removeLocalFiles(clientTaskId); return }
-        BackgroundTransfer.shared.upload(record: u, bodyURL: bodyURL, client: client)
+        startUpload(u, bodyURL: bodyURL, client: client)
     }
 
     private func preparationFailed(_ clientTaskId: String, message: String) {
@@ -221,7 +242,7 @@ final class PhoneModel: ObservableObject {
         var updated: SubmissionRecord?
         mutateBook { updated = $0.beginRetry(clientTaskId) }
         guard let r = updated else { return }
-        BackgroundTransfer.shared.upload(record: r, bodyURL: bodyURL, client: client)
+        startUpload(r, bodyURL: bodyURL, client: client)
     }
 
     /// Retries a task the Mac reported as failed. That task id is final, so this is a new
@@ -246,6 +267,7 @@ final class PhoneModel: ObservableObject {
     /// Drops a submission that never reached the Mac, with its body and local photo copies.
     func discard(_ clientTaskId: String) {
         preparations.removeValue(forKey: clientTaskId)?.cancel()
+        uploads.cancel(clientTaskId)
         mutateBook { $0.remove(clientTaskId) }
         removeLocalFiles(clientTaskId)
     }
@@ -255,15 +277,15 @@ final class PhoneModel: ObservableObject {
         try? FileManager.default.removeItem(at: photosDir.appendingPathComponent(clientTaskId, isDirectory: true))
     }
 
-    // MARK: Background transfer callbacks
+    // MARK: Upload outcomes (from UploadCoordinator, whichever path answered first)
 
-    func uploadAccepted(clientTaskId: String, task: WispTask) {
+    private func uploadAccepted(clientTaskId: String, task: WispTask) {
         mutateBook { $0.markAccepted(clientTaskId, taskId: task.taskId) }
         try? FileManager.default.removeItem(at: bodyURL(clientTaskId))
         received(task)
     }
 
-    func uploadFailed(clientTaskId: String, error: APIError) {
+    private func uploadFailed(clientTaskId: String, error: APIError) {
         let retryable = error.isTransient
         mutateBook { $0.markNotSent(clientTaskId, message: error.errorDescription ?? "Upload failed.", retryable: retryable) }
     }
@@ -278,7 +300,10 @@ final class PhoneModel: ObservableObject {
         if current.status.isTerminal {
             handleTerminal(current)
         } else if book.isMine(current), let client = client() {
+            // Kept armed in the foreground too: it is what delivers the answer once the phone is
+            // locked. The foreground poll below keeps the screen current meanwhile.
             BackgroundTransfer.shared.wait(taskId: current.taskId, client: client)
+            ensurePolling()
         }
     }
 
@@ -309,9 +334,10 @@ final class PhoneModel: ObservableObject {
         guard !DemoMode.isOn else { return }
         guard let client = client() else { return }
         PhoneWatchLink.shared.pushCredentials()
-        // Resume uploads that never got an answer (relaunch after a kill, network loss).
-        let active = await BackgroundTransfer.shared.activeDescriptions()
-        for r in book.pendingUploads where !active.contains(BackgroundTransfer.uploadDescription(r.clientTaskId)) {
+        // Resume uploads that never got an answer (relaunch after a kill, network loss), directly,
+        // even when the background session still holds one: the system may be holding it back.
+        // The Mac deduplicates by client_task_id, and whichever answers first wins.
+        for r in book.pendingUploads where !uploads.isUploadingDirectly(r.clientTaskId) {
             retryUpload(r.clientTaskId)
         }
         for r in book.all {
@@ -329,6 +355,76 @@ final class PhoneModel: ObservableObject {
             BackgroundTransfer.shared.wait(taskId: t.taskId, client: client)
         }
         if let s = try? await client.status() { setStatus(s) }
+    }
+
+    // MARK: Foreground status
+
+    static let pollWaitSeconds = 25
+
+    /// The scene phase once it has been reported; before that (the first `.active` can come before
+    /// `onChange(of: scenePhase)` observes), the application state.
+    private var sceneActive: Bool?
+    var isForeground: Bool { sceneActive ?? (UIApplication.shared.applicationState == .active) }
+    private var poller: Task<Void, Never>?
+    private var pollerId = 0
+
+    /// Unsent uploads and my unfinished tasks: what the foreground poll keeps current.
+    var hasUnfinishedWork: Bool {
+        book.all.contains { r in
+            switch r.phase {
+            case .preparing, .uploading: return true
+            case .accepted, .notSent: return false
+            }
+        } || store.collection.all.contains { !$0.status.isTerminal && book.isMine($0) }
+    }
+
+    func enterForeground() {
+        sceneActive = true
+        ensurePolling()
+    }
+
+    func leaveForeground() {
+        sceneActive = false
+        poller?.cancel()
+        poller = nil
+    }
+
+    /// While the app is in the foreground and something of mine is unfinished, long-polls the feed
+    /// over the ordinary session, so status never depends on the background session's scheduling.
+    /// Stops by itself when nothing is left, and when the app leaves the foreground.
+    func ensurePolling() {
+        guard isForeground, poller == nil, !DemoMode.isOn, client() != nil, hasUnfinishedWork else { return }
+        pollerId += 1
+        let id = pollerId
+        poller = Task { [weak self] in
+            await self?.pollWhileUnfinished()
+            if self?.pollerId == id { self?.poller = nil }
+        }
+    }
+
+    private func pollWhileUnfinished() async {
+        var failures = 0
+        while !Task.isCancelled, isForeground, hasUnfinishedWork, let client = client() {
+            do {
+                let since = store.collection.cursor
+                let page = try await client.feed(since: since, wait: Self.pollWaitSeconds)
+                try Task.checkCancellation()
+                var changed = zip(store.apply(feed: page, since: since), page.tasks)
+                    .filter { $0.0 == .inserted || $0.0 == .updated }.map(\.1.taskId)
+                if !page.tasks.isEmpty {
+                    // Further pages, answer PNGs and the phone's ack, all over the ordinary session
+                    // (also when the background wait stored this change first).
+                    let report = try await syncer.sync()
+                    changed += report.changed.filter { !changed.contains($0) }
+                }
+                for id in changed { if let t = store.task(id) { received(t) } }
+                failures = 0
+            } catch {
+                if Task.isCancelled || error is CancellationError { return }
+                failures += 1
+                try? await Task.sleep(for: .seconds(min(30, 1 << min(failures, 5))))
+            }
+        }
     }
 
     /// BGAppRefreshTask: a weak extra. Same reconcile, bounded in time by the system.
@@ -430,11 +526,18 @@ struct PreparationError: LocalizedError {
 final class BackgroundAssertion {
     private var id: UIBackgroundTaskIdentifier = .invalid
 
-    init(name: String) {
+    /// `onExpire` runs just before the assertion ends because the time ran out, not after `end()`.
+    init(name: String, onExpire: (@MainActor () -> Void)? = nil) {
         id = UIApplication.shared.beginBackgroundTask(withName: name) { [self] in
-            MainActor.assumeIsolated { self.end() }
+            MainActor.assumeIsolated {
+                if self.isActive { onExpire?() }
+                self.end()
+            }
         }
     }
+
+    /// False when the system refused the assertion (no background time left) or it has ended.
+    var isActive: Bool { id != .invalid }
 
     func end() {
         guard id != .invalid else { return }
@@ -445,4 +548,29 @@ final class BackgroundAssertion {
 
 extension String {
     var nilIfEmpty: String? { isEmpty ? nil : self }
+}
+
+/// The direct upload: an ordinary (non-background) URLSession, so the request goes out now while
+/// the app runs instead of whenever the system schedules a background transfer.
+enum DirectUpload {
+    static let session: URLSession = {
+        let c = URLSessionConfiguration.default
+        c.timeoutIntervalForRequest = 60
+        c.timeoutIntervalForResource = 300
+        c.waitsForConnectivity = false // fail fast; the background session is the one that waits
+        c.allowsCellularAccess = true
+        c.allowsExpensiveNetworkAccess = true
+        c.allowsConstrainedNetworkAccess = true // Low Data Mode must not block a question
+        c.requestCachePolicy = .reloadIgnoringLocalCacheData
+        return URLSession(configuration: c)
+    }()
+
+    /// Returns the body of a 2xx reply; throws `APIError.http` for an HTTP error and the URL error
+    /// itself otherwise (so `UploadCoordinator.classify` sees its code).
+    static func send(_ request: URLRequest, bodyURL: URL) async throws -> Data {
+        let (data, response) = try await session.upload(for: request, fromFile: bodyURL)
+        guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
+        guard (200..<300).contains(http.statusCode) else { throw APIError.from(status: http.statusCode, data: data) }
+        return data
+    }
 }

@@ -83,8 +83,8 @@ struct PairingConfig: Equatable, Codable {
 }
 
 /// Thin async client for the v1 API. Used by both apps for foreground calls.
-/// The phone's lock-safe upload and wait requests go through `BackgroundTransfer` instead,
-/// using the request builders below.
+/// The phone uploads with its own `DirectUpload` session (falling back to `BackgroundTransfer`),
+/// and arms its lock-safe wait requests through `BackgroundTransfer`, using the builders below.
 final class APIClient {
     let config: PairingConfig
     let session: URLSession
@@ -97,6 +97,10 @@ final class APIClient {
             let c = URLSessionConfiguration.default
             c.timeoutIntervalForRequest = 30
             c.waitsForConnectivity = false
+            // Defaults, stated: Low Data Mode or an expensive network must not refuse the phone's
+            // foreground calls (status long poll, answer PNGs).
+            c.allowsExpensiveNetworkAccess = true
+            c.allowsConstrainedNetworkAccess = true
             c.requestCachePolicy = .reloadIgnoringLocalCacheData
             self.session = URLSession(configuration: c)
         }

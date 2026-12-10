@@ -24,11 +24,14 @@ struct WispApp: App {
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .active:
+                model.enterForeground()
                 Task { await model.reconcile() }
             case .background:
+                model.leaveForeground()
                 AppDelegate.scheduleRefresh()
             default:
-                break
+                // Inactive (app switcher, Control Center, on the way to locking): no foreground poll.
+                model.leaveForeground()
             }
         }
     }

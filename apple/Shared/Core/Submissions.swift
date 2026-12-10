@@ -150,3 +150,199 @@ enum NotificationPolicy {
         }
     }
 }
+
+/// How one submission's multipart body reaches the Mac: first directly, with an ordinary
+/// URLSession while the app runs (under a keep-running assertion), and only as a fallback through
+/// the background URLSession, whose transfers the system may hold back (Low Data Mode, tasks
+/// created while the app is in the background).
+///
+/// - Direct success: accepted. A background upload of the same body still in flight is cancelled.
+/// - Direct failure with a network problem (timeout, connection lost, offline): the same body file
+///   goes to the background session, which waits for connectivity and survives suspension.
+/// - Direct failure the background session would meet the same way (the Mac answered with an HTTP
+///   error, App Transport Security, unreachable host, bad address, missing body): not sent, with
+///   the reason. Any background upload of it is cancelled.
+/// - The assertion is about to expire: the direct upload is cancelled and the background session
+///   takes over.
+/// - The first answer wins. A later answer for the same submission from the other path (the Mac
+///   deduplicates by client_task_id, so it is the same task) is dropped.
+///
+/// Pure bookkeeping around injected effects, so the transitions are unit-tested.
+@MainActor
+final class UploadCoordinator {
+    enum Route: Equatable { case direct, background }
+
+    /// What a failed direct upload means for the submission.
+    enum FailureKind: Equatable {
+        /// The background session would fail the same way: show "not sent".
+        case definite
+        /// The network let us down; the background session can still get it through.
+        case network
+        /// Cancelled by us (expiry handover, discard, a win of the other path).
+        case cancelled
+    }
+
+    struct Effects {
+        /// Sends `request` with the body file over an ordinary URLSession. Returns the body of a
+        /// 2xx reply; throws `APIError.http` for an HTTP error and the URL error otherwise.
+        var sendDirect: (URLRequest, URL) async throws -> Data
+        var startBackground: (_ clientTaskId: String, URLRequest, URL) -> Void
+        var cancelBackground: (_ clientTaskId: String) -> Void
+        /// Begins a keep-running assertion and returns its end function, or nil when the app has
+        /// no time left. `onExpire` runs shortly before the system's time runs out.
+        var beginAssertion: (_ name: String, _ onExpire: @escaping @MainActor () -> Void) -> (() -> Void)?
+    }
+
+    var onAccepted: (_ clientTaskId: String, WispTask) -> Void = { _, _ in }
+    var onFailed: (_ clientTaskId: String, APIError) -> Void = { _, _ in }
+
+    private struct Attempt {
+        var id: Int
+        var request: URLRequest
+        var bodyURL: URL
+        var task: Task<Void, Never>?
+        var end: (() -> Void)?
+    }
+
+    private let effects: Effects
+    private var direct: [String: Attempt] = [:]
+    private var routes: [String: Route] = [:]
+    private var accepted = Set<String>()
+    private var nextAttempt = 0
+
+    init(effects: Effects) {
+        self.effects = effects
+    }
+
+    /// Where the submission's upload currently is, if anywhere this process knows of.
+    func route(_ clientTaskId: String) -> Route? { routes[clientTaskId] }
+
+    func isUploadingDirectly(_ clientTaskId: String) -> Bool { direct[clientTaskId] != nil }
+
+    /// Starts a direct upload, unless one is already running for this submission. A background
+    /// upload already in flight is left alone until one of the two answers.
+    func start(_ clientTaskId: String, request: URLRequest, bodyURL: URL) {
+        guard direct[clientTaskId] == nil, !accepted.contains(clientTaskId) else { return }
+        nextAttempt += 1
+        let id = nextAttempt
+        guard let end = effects.beginAssertion("Upload \(clientTaskId)", { [weak self] in
+            self?.expire(clientTaskId, attempt: id)
+        }) else {
+            // No time left to run anything ourselves: the system has to do it.
+            handOver(clientTaskId, request: request, bodyURL: bodyURL)
+            return
+        }
+        routes[clientTaskId] = .direct
+        direct[clientTaskId] = Attempt(id: id, request: request, bodyURL: bodyURL, task: nil, end: end)
+        let send = effects.sendDirect
+        direct[clientTaskId]?.task = Task { [weak self] in
+            let outcome: Result<Data, Error>
+            do { outcome = .success(try await send(request, bodyURL)) } catch { outcome = .failure(error) }
+            self?.directFinished(clientTaskId, attempt: id, outcome)
+        }
+    }
+
+    /// Discard: stop every path.
+    func cancel(_ clientTaskId: String) {
+        if let a = direct.removeValue(forKey: clientTaskId) {
+            a.task?.cancel()
+            a.end?()
+        }
+        routes[clientTaskId] = nil
+        effects.cancelBackground(clientTaskId)
+    }
+
+    /// The background session's upload of this submission finished (possibly after a relaunch).
+    func backgroundFinished(_ clientTaskId: String, _ result: Result<WispTask, Error>) {
+        guard !accepted.contains(clientTaskId) else { return } // the other path already answered
+        switch result {
+        case .success(let task):
+            let running = direct.removeValue(forKey: clientTaskId)
+            running?.task?.cancel()
+            accept(clientTaskId, task, cancelBackground: false)
+            running?.end?()
+        case .failure(let error):
+            // A running direct attempt decides; a cancellation is ours.
+            guard direct[clientTaskId] == nil, Self.classify(error) != .cancelled else { return }
+            routes[clientTaskId] = nil
+            onFailed(clientTaskId, APIError.from(error))
+        }
+    }
+
+    // MARK: Transitions
+
+    private func directFinished(_ clientTaskId: String, attempt id: Int, _ outcome: Result<Data, Error>) {
+        // Stale: handed over at expiry, cancelled, or answered by the background session.
+        guard let a = direct[clientTaskId], a.id == id else { return }
+        direct[clientTaskId] = nil
+        defer { a.end?() } // after the outcome is recorded
+        switch outcome {
+        case .success(let data):
+            if let env = try? WispJSON.decoder.decode(TaskEnvelope.self, from: data) {
+                accept(clientTaskId, env.task, cancelBackground: true)
+            } else {
+                fail(clientTaskId, .decoding("upload reply"))
+            }
+        case .failure(let error):
+            switch Self.classify(error) {
+            case .definite:
+                fail(clientTaskId, APIError.from(error))
+            case .network, .cancelled:
+                // A cancellation we did not ask for (ours always removes the attempt first).
+                handOver(clientTaskId, request: a.request, bodyURL: a.bodyURL)
+            }
+        }
+    }
+
+    private func expire(_ clientTaskId: String, attempt id: Int) {
+        guard let a = direct[clientTaskId], a.id == id else { return }
+        direct[clientTaskId] = nil
+        a.task?.cancel()
+        handOver(clientTaskId, request: a.request, bodyURL: a.bodyURL)
+        a.end?()
+    }
+
+    private func handOver(_ clientTaskId: String, request: URLRequest, bodyURL: URL) {
+        routes[clientTaskId] = .background
+        effects.startBackground(clientTaskId, request, bodyURL)
+    }
+
+    private func accept(_ clientTaskId: String, _ task: WispTask, cancelBackground: Bool) {
+        accepted.insert(clientTaskId)
+        routes[clientTaskId] = nil
+        if cancelBackground { effects.cancelBackground(clientTaskId) }
+        onAccepted(clientTaskId, task)
+    }
+
+    private func fail(_ clientTaskId: String, _ error: APIError) {
+        routes[clientTaskId] = nil
+        effects.cancelBackground(clientTaskId)
+        onFailed(clientTaskId, error)
+    }
+
+    nonisolated static func classify(_ error: Error) -> FailureKind {
+        if error is CancellationError { return .cancelled }
+        if let api = error as? APIError {
+            switch api {
+            case .transport: return .network
+            case .http, .decoding, .badURL, .notConfigured: return .definite
+            }
+        }
+        if let u = error as? URLError {
+            switch u.code {
+            case .cancelled:
+                return .cancelled
+            case .appTransportSecurityRequiresSecureConnection, .badURL, .unsupportedURL,
+                 .cannotConnectToHost, .cannotFindHost, .dnsLookupFailed,
+                 .secureConnectionFailed, .serverCertificateUntrusted, .serverCertificateHasBadDate,
+                 .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot,
+                 .clientCertificateRejected, .clientCertificateRequired, .userAuthenticationRequired,
+                 .fileDoesNotExist, .noPermissionsToReadFile, .cannotOpenFile:
+                return .definite
+            default:
+                return .network
+            }
+        }
+        return .network
+    }
+}

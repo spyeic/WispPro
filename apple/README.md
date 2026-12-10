@@ -14,7 +14,7 @@ apple/
   Config/Signing.xcconfig  唯一需要改的签名配置（Team ID、Bundle ID 前缀）
   Shared/Core              两端共用：契约模型、API 客户端、任务存储、同步、缓存淘汰、提交记录、图片转换
   Shared/UI                两端共用的答案渲染器（公式、代码、配图、放大视图）
-  iOS/                     iPhone App：拍照/选图、会话、后台上传与等待、通知、转发到手表、设置
+  iOS/                     iPhone App：拍照/选图、会话、直接上传（后台会话兜底）与等待、通知、转发到手表、设置
   Watch/                   手表 App：最近答案、答案详情、直接从 Mac 拉取、接收 iPhone 推送
   Fixtures/                shared/fixtures 的副本（测试与演示模式使用）
   SamplePhotos/            自制的三张样例题图（题干、坐标图、选项），用于模拟器
@@ -126,7 +126,7 @@ TEST_RUNNER_WISP_ADDRESS="$WISP_TEST_ADDRESS" TEST_RUNNER_WISP_KEY="$WISP_TEST_K
   xcodebuild -project Wisp.xcodeproj -scheme WispE2E -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' -derivedDataPath build/DerivedData -parallel-testing-enabled NO test
 ```
 
-测试 A：用 `-WispComposeLibrary 3,1,2` 按“选项、题干、坐标图”的顺序预先选中三张图，连点两次发送 → 选择器立即关闭、会话页显示“Preparing 3 photos…” → 上传/等待（Mac 的 feed 里只有一个三张图的任务；会话里本地缩略图依次是选项、题干、坐标图） → 等待 → 解题中 → Mac 已完成 → 打开答案 → 发送纯文字追问 “Explain step 2.” 并等到第二份回复。测试 B：重新启动后从磁盘和 feed 找回会话。测试 C：停掉服务后运行，缓存答案仍可打开。测试 D：在最新的会话里发送一条纯文字追问后立即回到主屏幕，答案完成时 App 在后台收到等待请求的结果并发出唯一的通知。截图写到 `TEST_RUNNER_WISP_SHOTS` 指定的目录。
+测试 A：用 `-WispComposeLibrary 3,1,2` 按“选项、题干、坐标图”的顺序预先选中三张图，连点两次发送 → 选择器立即关闭、会话页显示“Preparing 3 photos…” → 准备结束后 5 秒内任务已到 Mac（直接上传） → 上传/等待（Mac 的 feed 里只有一个三张图的任务；会话里本地缩略图依次是选项、题干、坐标图） → 等待 → 解题中 → Mac 已完成 → 打开答案 → 发送纯文字追问 “Explain step 2.” 并等到第二份回复。测试 B：重新启动后从磁盘和 feed 找回会话。测试 C：停掉服务后运行，缓存答案仍可打开。测试 D：在最新的会话里发送一条纯文字追问后立即回到主屏幕，答案完成时 App 在后台收到等待请求的结果并发出唯一的通知。截图写到 `TEST_RUNNER_WISP_SHOTS` 指定的目录。
 
 整套测试运行期间保持假模式服务在线。要验证测试 C 的离线场景，先完成整套运行，再停止服务，用同一模拟器和配对参数加上 `-only-testing:WispUITests/PhoneFlowUITests/testC_OfflineShowsCachedAnswers` 单独运行测试 C。
 
@@ -147,8 +147,16 @@ TEST_RUNNER_WISP_ADDRESS="$WISP_TEST_ADDRESS" TEST_RUNNER_WISP_KEY="$WISP_TEST_K
 ### 2. iPhone 在后台得知完成（辅助路径，尽力而为）
 
 - iPhone 会在上传前自动转正旋转了 90°、180° 或 270° 的照片，文字太少的页面则保留原方向。
-- 上传使用后台 `URLSession` 从文件上传，提交后立即锁屏不会中断；同一次点击生成一个 `client_task_id`，所有重试都复用它，服务端不会重复执行。
+- 上传先走**直接上传**：照片准备好后（追问文字、重试、照片过期后重新上传也一样），立即用普通（非后台）`URLSession` 从文件上传 multipart 正文，并持有 `beginBackgroundTask` 后台断言，所以点发送后立即锁屏也能传完，一两张图通常只要几秒。之前完全交给后台 `URLSession` 时，系统会自行安排传输时机（例如低数据模式、或任务在 App 已进入后台时才创建），在蜂窝网络下曾让 “Uploading” 停留好几分钟。
+- **后台会话只做兜底**（`UploadCoordinator`）：
+  - 直接上传遇到网络问题（超时、连接中断、没有网络）时，把同一个正文文件交给后台 `URLSession`，由系统等到有网时再传，锁屏后也能继续。
+  - 后台断言快到期时，先取消直接上传，再交给后台会话。
+  - 直接上传遇到“确定的”错误（Mac 返回 HTTP 错误、连不上主机、找不到主机、ATS 拦截明文 HTTP、地址无效、正文文件不见了）时，后台会话也会同样失败，因此不再转交，该条直接显示 “Not sent” 和原因；“Retry”和“Discard”照旧。
+  - 回到前台时，仍在 “Uploading” 的提交会再直接上传一次，即使后台会话里还挂着同一份（它可能正被系统压着）。
+  - 同一次点击的 `client_task_id` 在所有路径和重试里都相同，服务端按它去重，两条路径都送达也只有一个任务。先回来的结果生效，另一条路径随后的回复（成功或失败）被丢弃，未完成的另一条会被取消；所以每条提交最终只落在“已接受”或“未发送”之一。
 - 上传成功后，iPhone 在同一个后台会话里发起 `GET /v1/tasks/{id}?wait=600`。App 被挂起时系统仍保持这个请求；任务完成时请求返回，系统在后台唤醒 Wisp：保存结果、发出**唯一一条**通知（标识符 = task_id，并由持久化的“已通知”集合把关，文字只有答案标题）、把结果和 PNG 推送给手表（下面第 3 条）。任务未结束时自动重新发起等待；连续失败最多重试 5 次。
+- App 在前台、且有未完成的提交或任务时，用普通连接长轮询 `GET /v1/feed?since=<游标>&wait=25` 更新状态，并顺带下载答案 PNG、确认 iPhone 已收到；离开前台即停止。后台等待请求照样发起，以便锁屏后仍能送达。两条路径看到同一个完成结果时，通知仍只发一次（持久化的“已通知”集合，标识符 = task_id），转发给手表也按 task_id 只发一次。
+- 低数据模式：iOS 27.2 SDK 中 `URLSessionConfiguration` 的 `allowsConstrainedNetworkAccess`（低数据模式）和 `allowsExpensiveNetworkAccess`（蜂窝、个人热点等“昂贵”网络）默认都是 `YES`；直接上传、前台请求和后台会话都显式设为 `YES`，不会因此拒绝联网。SDK 文档没有说明低数据模式下系统如何安排后台会话的传输，所以不依赖它。
 - 每次回到前台都会用 `/v1/feed` 对账，并续上未完成的上传和等待；另外注册了 `BGAppRefreshTask`（系统决定是否、何时执行，只算额外补充）。
 - 限制：
   - 用户在多任务界面**强制退出** Wisp 后，iOS 不会再为后台会话唤醒它，直到下次手动打开；此时只有第 1 条路径有效。
@@ -218,3 +226,4 @@ rm -rf apple/Fixtures && cp -R shared/fixtures apple/Fixtures
 4. 手表断网（飞行模式）后打开已同步的答案，公式、代码、配图都能显示。
 5. 真机上 iPhone 和手表各自的本地网络权限弹窗与 ATS（明文 HTTP 访问局域网 IP）。
 6. 不同表盘尺寸和较大的系统字号下阅读效果（模拟器只能用启动参数近似）。
+7. 蜂窝网络（经 frp 隧道的明文 `http://` 地址）下，App 在前台、开启和关闭低数据模式时各发送一次：Mac 应在几秒内收到，不再停在 “Uploading”；发送后立即锁屏也能传完；在信号很差处发送时，提交应转交后台会话并在有网后送达，或显示 “Not sent” 和原因。

@@ -1,7 +1,10 @@
 import Foundation
 
 /// The background URLSession that survives the phone being locked right after Send:
-/// - `upload|<client_task_id>`: the multipart body, uploaded from a file.
+/// - `upload|<client_task_id>`: the multipart body, uploaded from a file. Only the fallback of
+///   `UploadCoordinator`: a submission goes out directly first, and comes here when that upload
+///   meets a network problem or the app's background time runs out. The system decides when
+///   background transfers run (it can hold them back, e.g. under Low Data Mode).
 /// - `wait|<task_id>`: a download of `GET /v1/tasks/{id}?wait=600`; when it finishes the system
 ///   relaunches the app in the background, which stores the result, notifies and forwards it.
 /// - `asset|<asset_id>`: a PNG of a finished answer, forwarded to the watch when it lands.
@@ -32,6 +35,9 @@ final class BackgroundTransfer: NSObject, URLSessionDataDelegate, URLSessionDown
         c.timeoutIntervalForRequest = TimeInterval(Self.waitSeconds + 90)
         c.timeoutIntervalForResource = 24 * 3600
         c.allowsCellularAccess = true
+        // Both default to YES; stated so a Low Data Mode or hotspot network is never refused.
+        c.allowsExpensiveNetworkAccess = true
+        c.allowsConstrainedNetworkAccess = true
         return URLSession(configuration: c, delegate: self, delegateQueue: nil)
     }()
 
@@ -40,13 +46,6 @@ final class BackgroundTransfer: NSObject, URLSessionDataDelegate, URLSessionDown
         session.getAllTasks { tasks in
             self.lock.withLock { self.known = Set(tasks.compactMap(\.taskDescription)) }
         }
-    }
-
-    func activeDescriptions() async -> Set<String> {
-        let tasks = await session.allTasks
-        let set = Set(tasks.filter { $0.state == .running || $0.state == .suspended }.compactMap(\.taskDescription))
-        lock.withLock { known = set }
-        return set
     }
 
     private func claim(_ description: String) -> Bool {
@@ -64,14 +63,23 @@ final class BackgroundTransfer: NSObject, URLSessionDataDelegate, URLSessionDown
 
     // MARK: Start
 
-    func upload(record: SubmissionRecord, bodyURL: URL, client: APIClient) {
-        let d = Self.uploadDescription(record.clientTaskId)
+    func upload(clientTaskId: String, request: URLRequest, bodyURL: URL) {
+        let d = Self.uploadDescription(clientTaskId)
         guard claim(d) else { return }
-        var r = client.request("/v1/tasks", method: "POST", timeout: 120)
-        r.setValue(record.contentType, forHTTPHeaderField: "Content-Type")
+        var r = request
+        r.timeoutInterval = 120
         let t = session.uploadTask(with: r, fromFile: bodyURL)
         t.taskDescription = d
         t.resume()
+    }
+
+    /// Cancels this submission's background upload, if there is one (the direct upload answered,
+    /// failed for good, or the submission was discarded).
+    func cancelUpload(clientTaskId: String) {
+        let d = Self.uploadDescription(clientTaskId)
+        session.getAllTasks { tasks in
+            for t in tasks where t.taskDescription == d { t.cancel() }
+        }
     }
 
     func wait(taskId: String, client: APIClient) {
@@ -121,13 +129,18 @@ final class BackgroundTransfer: NSObject, URLSessionDataDelegate, URLSessionDown
             let model = PhoneModel.shared
             switch kind {
             case "upload":
-                if let apiError {
-                    model.uploadFailed(clientTaskId: id, error: apiError)
+                // Raw transport errors, so the coordinator can tell its own cancellations apart.
+                let result: Result<WispTask, Error>
+                if let error {
+                    result = .failure(error)
+                } else if let apiError {
+                    result = .failure(apiError)
                 } else if let env = try? WispJSON.decoder.decode(TaskEnvelope.self, from: data) {
-                    model.uploadAccepted(clientTaskId: id, task: env.task)
+                    result = .success(env.task)
                 } else {
-                    model.uploadFailed(clientTaskId: id, error: .decoding("upload reply"))
+                    result = .failure(APIError.decoding("upload reply"))
                 }
+                model.uploads.backgroundFinished(id, result)
             case "wait":
                 if apiError == nil, let env = try? WispJSON.decoder.decode(TaskEnvelope.self, from: data) {
                     self.lock.withLock { self.waitFailures[id] = 0 }
