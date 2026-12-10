@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 from typing import Annotated, Literal, Union
 
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, OnErrorOmit, ValidationError
 
 MAX_ITEMS = 60
 MAX_BLOCKS = 80
@@ -150,10 +150,10 @@ class MPlot(_M):
     y_min: float | None
     y_max: float | None
     series: list[MSeries]
-    annotations: list[MAnnotation]
+    annotations: list[OnErrorOmit[MAnnotation]]
     # Legacy samples omit these fields. The model-facing schema requires them.
-    regions: list[MPlotRegion] = Field(default_factory=list)
-    guides: list[MPlotGuide] = Field(default_factory=list)
+    regions: list[OnErrorOmit[MPlotRegion]] = Field(default_factory=list)
+    guides: list[OnErrorOmit[MPlotGuide]] = Field(default_factory=list)
     show_numeric_ticks: bool | None = Field(default=None, strict=True)
     label_curves: bool | None = Field(default=None, strict=True)
 

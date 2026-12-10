@@ -178,27 +178,66 @@ def test_legacy_plot_matches_shared_png_with_neutral_fields():
                               "show_numeric_ticks": True, "label_curves": False}).png == png
 
 
+@pytest.mark.parametrize("field,invalid", [
+    ("annotations", None),
+    ("annotations", {"x": math.nan, "y": 2, "text": "point"}),
+    ("regions", None),
+    ("regions", {"vertices": [{"x": n, "y": 0} for n in range(3)], "label": "zero area"}),
+    ("regions", {"vertices": [{"x": n, "y": n} for n in range(2)], "label": "too few"}),
+    ("regions", {"vertices": [{"x": n, "y": n**2} for n in range(13)], "label": "too many"}),
+    ("regions", {"vertices": [{"x": True, "y": 0}, {"x": 2, "y": 1}, {"x": 3, "y": 0}], "label": "bad vertex"}),
+    ("guides", None),
+    ("guides", {"x": 40, "y": math.inf}),
+    ("guides", {"x": 40, "y": 10**500}),
+    ("guides", {"x": "40", "y": 12}),
+    ("guides", {"x": -40, "y": 12}),
+])
+def test_invalid_overlays_leave_valid_ones_intact(field, invalid):
+    spec = {**ECON_SPEC, field: [invalid, *ECON_SPEC[field]]}
+    assert plotrender.validate(spec) == plotrender.validate(ECON_SPEC)
+
+
+@pytest.mark.parametrize("field,limit", [
+    ("annotations", plotrender.MAX_ANNOTATIONS),
+    ("regions", plotrender.MAX_REGIONS),
+    ("guides", plotrender.MAX_GUIDES),
+])
+def test_plot_drops_surplus_overlays(field, limit):
+    spec = {**ECON_SPEC, field: ECON_SPEC[field] * (limit + 1)}
+    assert len(plotrender.validate(spec)[field]) == limit
+
+
+@pytest.mark.parametrize("field", ["annotations", "regions", "guides"])
+def test_plot_ignores_malformed_overlay_containers(field):
+    assert plotrender.validate({**ECON_SPEC, field: {}})[field] == []
+
+
+@pytest.mark.parametrize("position", [{"x": 12, "y": 31}, {"x": "12", "y": 9}])
+def test_invalid_region_label_position_uses_centroid(position):
+    region = {**ECON_SPEC["regions"][0], "label_at": position}
+    validated = plotrender.validate({**ECON_SPEC, "regions": [region]})
+    assert validated["regions"][0]["label"] == "PS"
+    assert validated["regions"][0]["label_at"] is None
+
+
+def test_plot_block_preserves_geometry_when_optional_labels_or_entries_are_invalid(tmp_path):
+    spec = copy.deepcopy(ECON_SPEC)
+    spec["annotations"][0]["text"] = "x" * 25
+    spec["regions"][0]["label"] = "Deadweight loss"
+    spec["regions"].insert(0, {"vertices": [{"x": "bad", "y": 0}], "label": "bad vertex"})
+    spec["guides"][0]["x_label"] = "Employment level"
+    spec["guides"].insert(0, {"x": None, "y": 12, "x_label": None, "y_label": None})
+    block = MPlotBlock.model_validate({"type": "plot", "caption": "Market", "alt": "Shaded area", "plot": spec})
+    validated = plotrender.validate(block.plot.model_dump())
+    assert validated["annotations"] == [{"x": 40, "y": 12, "text": ""}]
+    assert len(validated["regions"]) == 1
+    assert validated["regions"] == [{"vertices": [(0, 2), (40, 12), (0, 12)],
+                                     "center": pytest.approx((40 / 3, 26 / 3)), "label": None, "label_at": None}]
+    assert validated["guides"] == [{"x": 40, "y": 12, "x_label": None, "y_label": "P*"}]
+    assert AnswerBuilder(AssetStore(tmp_path)).block(block)["type"] == "figure"
+
+
 @pytest.mark.parametrize("mutate", [
-    lambda s: s.update(regions=""),
-    lambda s: s.update(regions=s["regions"] * 5),
-    lambda s: s.update(regions=[None]),
-    lambda s: s["regions"][0].update(vertices=s["regions"][0]["vertices"][:2]),
-    lambda s: s["regions"][0].update(vertices=s["regions"][0]["vertices"] * 5),
-    lambda s: s["regions"][0].update(vertices=[{"x": n, "y": 0} for n in range(3)]),
-    lambda s: s["regions"][0]["vertices"][0].update(x=math.nan),
-    lambda s: s["regions"][0]["vertices"][0].update(x=True),
-    lambda s: s["regions"][0].update(label="   "),
-    lambda s: s["regions"][0].update(label="x" * 13),
-    lambda s: s["regions"][0].update(label_at={"x": 12, "y": 31}),
-    lambda s: s["regions"][0].update(label_at={"x": "12", "y": 9}),
-    lambda s: s.update(guides={}),
-    lambda s: s.update(guides=s["guides"] * 7),
-    lambda s: s["guides"][0].update(y=math.inf),
-    lambda s: s["guides"][0].update(y=10**500),
-    lambda s: s["guides"][0].update(x="40"),
-    lambda s: s["guides"][0].update(x=-40),
-    lambda s: s["guides"][0].update(x_label="x" * 11),
-    lambda s: s["guides"][0].update(y_label=42),
     lambda s: s.update(show_numeric_ticks=0),
     lambda s: s.update(label_curves="true"),
 ])
@@ -218,7 +257,6 @@ def test_economics_plot_validation(mutate):
     lambda s: s.update(series=s["series"] * 4),
     lambda s: s["series"][0].update(style="bars"),
     lambda s: s["series"][0].update(points=[{"x": 1, "y": 1}]),
-    lambda s: s.update(annotations=[{"x": 1, "y": 1, "text": "x" * 80}]),
     lambda s: s.update(x_label="x" * 200),
     lambda s: s["series"][0]["points"].append({"x": "1", "y": 2}),
 ])

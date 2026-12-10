@@ -96,7 +96,8 @@ async def test_failed_formula_keeps_answer(tmp_path, stub, make_client):
     assert m["asset"] is None and m["plain"] == "x"
 
 
-async def test_invalid_plot_degrades_to_text(tmp_path, stub, make_client):
+async def test_invalid_plot_degrades_to_text(tmp_path, stub, make_client, caplog):
+    caplog.set_level(logging.INFO, logger="wisp.answer")
     sample = json.loads(json.dumps(MAIN_SAMPLE))
     plot_block = sample["items"][0]["blocks"][5]
     assert plot_block["type"] == "plot"
@@ -106,6 +107,21 @@ async def test_invalid_plot_degrades_to_text(tmp_path, stub, make_client):
     assert task["status"] == "completed"
     block = task["answer"]["items"][0]["blocks"][5]
     assert block["type"] == "paragraph" and block["inlines"][0]["text"].startswith("[Figure not drawn]")
+    assert "plot dropped: x_min must be below x_max" in caplog.text
+
+
+async def test_plot_render_failure_logs_only_exception_class(tmp_path, stub, make_client, caplog, monkeypatch):
+    from wisp_server import plotrender
+
+    def fail(_):
+        raise ValueError("PRIVATE PLOT LABEL")
+
+    monkeypatch.setattr(plotrender, "render", fail)
+    caplog.set_level(logging.INFO, logger="wisp.answer")
+    task = await run_one(make_client, codex_config(tmp_path, stub))
+    assert task["status"] == "completed"
+    assert "plot dropped: ValueError" in caplog.text
+    assert "PRIVATE PLOT LABEL" not in caplog.text
 
 
 async def test_logs_contain_no_user_content(tmp_path, stub, make_client, caplog):

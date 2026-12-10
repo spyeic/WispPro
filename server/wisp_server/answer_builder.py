@@ -84,8 +84,10 @@ class AnswerBuilder:
         if isinstance(b, MPlotBlock):
             try:
                 return self.figure(b.plot.model_dump(), b.caption, b.alt)
-            except Exception:  # noqa: BLE001 - invalid plot data degrades to text, never junk
-                log.info("plot rejected or failed; replaced by caption text")
+            except Exception as exc:  # noqa: BLE001 - invalid plot data degrades to text, never junk
+                # PlotError reasons contain only fixed validation text. Renderer errors may echo input.
+                reason = str(exc) if isinstance(exc, plotrender.PlotError) else type(exc).__name__
+                log.info("plot dropped: %s", reason)
                 text = " ".join(x for x in (b.caption.strip(), b.alt.strip()) if x) or "Figure unavailable."
                 return {"type": "paragraph", "step": None,
                         "inlines": [{"type": "text", "text": f"[Figure not drawn] {text}"}]}

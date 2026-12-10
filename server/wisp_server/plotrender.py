@@ -2,7 +2,7 @@
 
 Designed for a 40-49 mm watch first: 200 x 160 pt canvas, 12-13 pt labels, 3 pt lines, few
 ticks, a dark surface that matches watchOS. Rendered at 4x so it stays crisp when enlarged on
-the phone. Every value is validated before drawing; violations raise PlotError.
+the phone. Invalid core data raises PlotError. Optional overlays degrade independently.
 """
 from __future__ import annotations
 
@@ -66,17 +66,28 @@ def _num(v, what: str) -> float:
     return float(v)
 
 
-def _text(v, limit: int, what: str, *, nullable: bool = True) -> str | None:
+def _text(v, limit: int, what: str) -> str | None:
     if v is None:
-        if nullable:
-            return None
-        raise PlotError(f"{what} is required")
+        return None
     if not isinstance(v, str):
         raise PlotError(f"{what} must be text")
     v = " ".join(v.split())
     if len(v) > limit:
         raise PlotError(f"{what} too long")
     return v or None
+
+
+def _optional_text(v, limit: int, what: str) -> str | None:
+    try:
+        return _text(v, limit, what)
+    except PlotError:
+        return None
+
+
+def _overlay_objects(value):
+    if isinstance(value, list):
+        return (entry for entry in value if isinstance(entry, dict))
+    return ()
 
 
 def _array(value, low: int, high: int, what: str) -> list:
@@ -89,6 +100,14 @@ def _xy(obj, what: str) -> tuple[float, float]:
     if not isinstance(obj, dict):
         raise PlotError(f"{what} must be an object")
     return _num(obj.get("x"), f"{what} x"), _num(obj.get("y"), f"{what} y")
+
+
+def _within_explicit_bounds(point: tuple[float, float], plot: dict) -> bool:
+    for axis, coordinate in zip(("x", "y"), point):
+        lo, hi = plot[f"{axis}_min"], plot[f"{axis}_max"]
+        if (lo is not None and coordinate < lo) or (hi is not None and coordinate > hi):
+            return False
+    return True
 
 
 def _region_center(vertices: list[tuple[float, float]]) -> tuple[float, float]:
@@ -127,7 +146,7 @@ def validate(spec: dict) -> dict:
         raise PlotError(f"plot needs 1 to {MAX_SERIES} series")
     total = 0
     out["series"] = []
-    for i, s in enumerate(series):
+    for s in series:
         if not isinstance(s, dict):
             raise PlotError("series must be objects")
         style = s.get("style") or "line"
@@ -149,15 +168,16 @@ def validate(spec: dict) -> dict:
                               "style": style, "x": xs, "y": ys})
     if total > MAX_TOTAL_POINTS:
         raise PlotError("too many points")
-    anns = spec.get("annotations") or []
-    if not isinstance(anns, list) or len(anns) > MAX_ANNOTATIONS:
-        raise PlotError("too many annotations")
     out["annotations"] = []
-    for a in anns:
-        if not isinstance(a, dict):
-            raise PlotError("annotations must be objects")
-        out["annotations"].append({"x": _num(a.get("x"), "annotation x"), "y": _num(a.get("y"), "annotation y"),
-                                   "text": _text(a.get("text"), MAX_ANNOTATION_TEXT, "annotation text") or ""})
+    for a in _overlay_objects(spec.get("annotations")):
+        try:
+            x, y = _xy(a, "annotation")
+        except PlotError:
+            continue
+        out["annotations"].append({"x": x, "y": y,
+                                   "text": _optional_text(a.get("text"), MAX_ANNOTATION_TEXT, "annotation text") or ""})
+        if len(out["annotations"]) == MAX_ANNOTATIONS:
+            break
     xs = [x for s in out["series"] for x in s["x"]] + [a["x"] for a in out["annotations"]]
     ys = [y for s in out["series"] for y in s["y"]] + [a["y"] for a in out["annotations"]]
     for key in ("show_numeric_ticks", "label_curves"):
@@ -166,40 +186,48 @@ def validate(spec: dict) -> dict:
             raise PlotError(f"{key} must be a boolean or null")
         out[key] = flag
     out["regions"] = []
-    for region in _array(spec.get("regions", []), 0, MAX_REGIONS, "regions"):
-        if not isinstance(region, dict):
-            raise PlotError("region must be an object")
-        vertices = [_xy(v, "region vertex") for v in
-                    _array(region.get("vertices"), 3, MAX_VERTICES, "region vertices")]
-        label = _text(region.get("label"), MAX_REGION_LABEL, "region label", nullable=False)
-        if label is None:
-            raise PlotError("region label must not be blank")
-        label_at = region.get("label_at")
-        if label_at is not None:
-            label_at = _xy(label_at, "region label position")
-            xs.append(label_at[0])
-            ys.append(label_at[1])
-        out["regions"].append({"vertices": vertices, "center": _region_center(vertices),
-                               "label": label, "label_at": label_at})
+    for region in _overlay_objects(spec.get("regions")):
+        try:
+            vertices = [_xy(v, "region vertex") for v in
+                        _array(region.get("vertices"), 3, MAX_VERTICES, "region vertices")]
+            center = _region_center(vertices)
+        except PlotError:
+            continue
+        label = _optional_text(region.get("label"), MAX_REGION_LABEL, "region label")
+        label_at = None
+        if label and region.get("label_at") is not None:
+            try:
+                position = _xy(region["label_at"], "region label position")
+            except PlotError:
+                pass
+            else:
+                if _within_explicit_bounds(position, out):
+                    label_at = position
+                    xs.append(position[0])
+                    ys.append(position[1])
+        out["regions"].append({"vertices": vertices, "center": center, "label": label, "label_at": label_at})
         xs.extend(x for x, _ in vertices)
         ys.extend(y for _, y in vertices)
+        if len(out["regions"]) == MAX_REGIONS:
+            break
     out["guides"] = []
-    for guide in _array(spec.get("guides", []), 0, MAX_GUIDES, "guides"):
-        x, y = _xy(guide, "guide")
+    for guide in _overlay_objects(spec.get("guides")):
+        try:
+            point = _xy(guide, "guide")
+        except PlotError:
+            continue
+        if not _within_explicit_bounds(point, out):
+            continue
+        x, y = point
         out["guides"].append({"x": x, "y": y,
-                              "x_label": _text(guide.get("x_label"), MAX_GUIDE_LABEL, "guide x_label"),
-                              "y_label": _text(guide.get("y_label"), MAX_GUIDE_LABEL, "guide y_label")})
+                              "x_label": _optional_text(guide.get("x_label"), MAX_GUIDE_LABEL, "guide x_label"),
+                              "y_label": _optional_text(guide.get("y_label"), MAX_GUIDE_LABEL, "guide y_label")})
         xs.append(x)
         ys.append(y)
-    x0, x1 = out["x_range"] = _range(xs, out["x_min"], out["x_max"])
-    y0, y1 = out["y_range"] = _range(ys, out["y_min"], out["y_max"])
-    if any(not (x0 <= g["x"] <= x1 and y0 <= g["y"] <= y1) for g in out["guides"]):
-        raise PlotError("guide point must be within the axes")
-    for region in out["regions"]:
-        if region["label_at"] is not None:
-            x, y = region["label_at"]
-            if not (x0 <= x <= x1 and y0 <= y <= y1):
-                raise PlotError("region label position must be within the axes")
+        if len(out["guides"]) == MAX_GUIDES:
+            break
+    out["x_range"] = _range(xs, out["x_min"], out["x_max"])
+    out["y_range"] = _range(ys, out["y_min"], out["y_max"])
     return out
 
 
@@ -321,6 +349,8 @@ def _draw(p: dict) -> RenderedFigure:
             polygon = Polygon(r["vertices"], facecolor=REGION_FILLS[i], hatch=REGION_HATCHES[i],
                               edgecolor="#73808a", linewidth=0.8, zorder=1.1)
             ax.add_patch(polygon)
+            if not r["label"]:
+                continue
             where = r["label_at"] or r["center"]
             arrow = None if polygon.get_path().contains_point(where) else dict(arrowstyle="-", color=INK_2)
             ax.annotate(r["label"], r["center"], xytext=where, arrowprops=arrow,
