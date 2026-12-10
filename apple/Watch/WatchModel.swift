@@ -73,6 +73,13 @@ final class WatchModel: ObservableObject {
         if changed { Task { await refresh(full: true) } }
     }
 
+    /// The phone cleared the history (or saw a clear): delete every answer the mark covers. The
+    /// feed's own `history_mark` does the same at the next sync, so a missed message is harmless.
+    func applyHistoryMark(_ mark: Int) {
+        guard !DemoMode.isOn else { return }
+        store.applyHistoryMark(mark)
+    }
+
     /// A task pushed by the phone. Deduped by task_id with whatever the feed delivered.
     func receivePushed(task: WispTask) {
         store.upsert(task)

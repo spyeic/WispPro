@@ -67,6 +67,8 @@ class Store:
         row = self.db.execute("SELECT value FROM meta WHERE key='last_seq'").fetchone()
         top = self.db.execute("SELECT COALESCE(MAX(seq), 0) FROM tasks").fetchone()[0]
         self.last_seq = max(int(row["value"]) if row else 0, int(top))
+        mark = self.db.execute("SELECT value FROM meta WHERE key='history_mark'").fetchone()
+        self.history_mark = int(mark["value"]) if mark else 0
 
     def close(self) -> None:
         self.db.close()
@@ -218,6 +220,32 @@ class Store:
         except BaseException:
             self.db.execute("ROLLBACK")
             raise
+
+    # ------------------------------------------------------------ clear history
+    def clear_history(self) -> tuple[int, list[str]]:
+        """Deletes every conversation, task, image row and asset reference in one transaction.
+
+        The clear takes a seq of its own, so `last_seq` stays monotonic (clients' cursors stay
+        valid) and the history mark strictly increases on every clear. Returns the new mark and
+        the stored image paths, whose files the caller removes after the commit.
+        """
+        self.db.execute("BEGIN IMMEDIATE")
+        try:
+            paths = [r["path"] for r in self.db.execute("SELECT path FROM images")]
+            self.db.execute("DELETE FROM images")
+            self.db.execute("DELETE FROM task_assets")
+            self.db.execute("DELETE FROM tasks")
+            self.db.execute("DELETE FROM conversations")
+            mark = self._next_seq()
+            self.db.execute("INSERT INTO meta (key, value) VALUES ('history_mark', ?) "
+                            "ON CONFLICT(key) DO UPDATE SET value=excluded.value", (str(mark),))
+            self.db.execute("COMMIT")
+        except BaseException:
+            self.db.execute("ROLLBACK")
+            self.last_seq = self._reload_seq()
+            raise
+        self.history_mark = mark
+        return mark, paths
 
     def delete_empty_conversations(self) -> int:
         cur = self.db.execute("DELETE FROM conversations WHERE conversation_id NOT IN "

@@ -142,7 +142,7 @@ def test_fixture_contract_shape():
     check_task(multipart, assets_dir)
     assert completed["status"] == "completed" and failed["status"] == "failed"
     assert failed["error"]["code"] == "cli_timeout"
-    assert set(feed) == {"tasks", "cursor", "has_more"}
+    assert set(feed) == {"tasks", "cursor", "has_more", "history_mark"}
     seqs = [t["seq"] for t in feed["tasks"]]
     assert seqs == sorted(seqs) and feed["cursor"] == seqs[-1]
     for t in feed["tasks"]:

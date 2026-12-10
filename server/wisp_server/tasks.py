@@ -331,11 +331,16 @@ class TaskManager:
         return await self._wait(ready, wait)
 
     async def feed(self, since: int, limit: int, wait: float = 0) -> dict:
+        mark_at_start = self.store.history_mark
+
         def ready():
             rows, has_more = self.store.feed(since, limit)
             tasks = [row_to_task(r) for r in rows]
             cursor = max((t["seq"] for t in tasks), default=since)
-            return {"tasks": tasks, "cursor": cursor, "has_more": has_more}, bool(tasks)
+            mark = self.store.history_mark
+            # A clear during the wait is news too: the client purges on the new mark.
+            return ({"tasks": tasks, "cursor": cursor, "has_more": has_more, "history_mark": mark},
+                    bool(tasks) or mark != mark_at_start)
         return await self._wait(ready, wait)
 
     def conversation(self, conversation_id: str) -> dict | None:
@@ -357,6 +362,33 @@ class TaskManager:
             self.notifier.notify()
             log.info("task=%s delivered=%s", task_id, device)
         return row_to_task(row)
+
+    # ------------------------------------------------------------ clear history
+    def clear_history(self) -> int:
+        """Deletes all conversations, tasks, images and answer assets, rows and files.
+
+        Refused with 409 `history_busy` while a task is queued or running: a running model call is
+        never cancelled. The busy check and the delete run without an await in between, so no
+        submit can slip in on the event loop. Returns the new history mark.
+        """
+        if self.store.active_count() > 0:
+            raise RequestError(409, "history_busy",
+                               "A question is still being solved. Try again when it finishes.")
+        mark, image_paths = self.store.clear_history()
+        self._conv_locks.clear()
+        for p in image_paths:
+            Path(p).unlink(missing_ok=True)
+        if self.images_dir.exists():
+            for d in self.images_dir.iterdir():
+                if d.is_dir():
+                    shutil.rmtree(d, ignore_errors=True)
+                else:
+                    d.unlink(missing_ok=True)
+        for aid in self.assets.ids():
+            self.assets.delete(aid)
+        self.notifier.notify()
+        log.info("history cleared mark=%d", mark)
+        return mark
 
     # ------------------------------------------------------------ retention
     async def _cleanup_loop(self) -> None:

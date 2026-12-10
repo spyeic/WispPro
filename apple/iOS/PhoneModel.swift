@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import UIKit
+import UserNotifications
 
 /// The phone's state and the submit / recover / notify / forward logic.
 @MainActor
@@ -60,6 +61,7 @@ final class PhoneModel: ObservableObject {
         if DemoMode.isOn {
             FixtureLoader.loadDemo(into: store)
         }
+        store.onPurge = { [weak self] removed, mark in self?.historyPurged(removed, mark: mark) }
     }
 
     var limits: Limits { serverStatus?.limits ?? .fallback }
@@ -333,6 +335,7 @@ final class PhoneModel: ObservableObject {
     func reconcile(full: Bool = false) async {
         guard !DemoMode.isOn else { return }
         guard let client = client() else { return }
+        PhoneWatchLink.shared.noteHistoryMark(store.collection.historyMark)
         PhoneWatchLink.shared.pushCredentials()
         // Resume uploads that never got an answer (relaunch after a kill, network loss), directly,
         // even when the background session still holds one: the system may be holding it back.
@@ -439,6 +442,78 @@ final class PhoneModel: ObservableObject {
     func setStatus(_ s: ServerStatus) {
         serverStatus = s
         if let data = try? WispJSON.encoder.encode(s) { UserDefaults.standard.set(data, forKey: "wisp.lastStatus") }
+        // A clear made on another phone while this one was away.
+        store.applyHistoryMark(s.historyMark)
+    }
+
+    // MARK: Clear History
+
+    /// Clear History is offered only with a Mac (not in demo mode).
+    var canOfferClearHistory: Bool { !DemoMode.isOn }
+
+    /// A submission still preparing or uploading may yet become a task on the Mac: wait for it.
+    var clearHistoryBlockedBySubmission: Bool { book.hasSubmissionInFlight }
+
+    /// Deletes every question and answer on the Mac, then on this phone and its watch. Other devices
+    /// with the same pairing key purge when they next see the new history mark. Nothing local is
+    /// touched unless the Mac confirmed the clear; a busy Mac throws `APIError` `history_busy`.
+    func clearHistory() async throws {
+        guard !DemoMode.isOn, let client = client() else { throw APIError.notConfigured }
+        guard !book.hasSubmissionInFlight else {
+            throw APIError.http(status: 409, code: "submission_in_flight",
+                                message: "Wait until the question you sent has finished uploading.")
+        }
+        let mark = try await client.clearHistory()
+        wipeAfterClear(mark: mark)
+    }
+
+    /// The Mac confirmed the clear: wipe this phone and tell the watch.
+    func wipeAfterClear(mark: Int) {
+        let kept = Set(book.all.filter { $0.phase == .preparing || $0.phase == .uploading }.map(\.clientTaskId))
+        for r in book.all where !kept.contains(r.clientTaskId) {
+            preparations.removeValue(forKey: r.clientTaskId)?.cancel()
+            uploads.cancel(r.clientTaskId)
+        }
+        BackgroundTransfer.shared.cancelAll(keepingUploads: kept)
+        // Tasks and assets (runs `historyPurged` when the mark is new to this phone).
+        store.applyHistoryMark(mark)
+        var b = book
+        LocalHistoryWipe.wipeSubmissions(book: &b, photosDir: photosDir, uploadsDir: uploadsDir, notifyGuard: notifyGuard)
+        book = b
+        saveBook()
+        let center = UNUserNotificationCenter.current()
+        center.removeAllDeliveredNotifications()
+        center.removeAllPendingNotificationRequests()
+        loader.resetFailures()
+        lastError = nil
+        PhoneWatchLink.shared.pushHistoryMark(store.collection.historyMark)
+        Navigation.shared.composing = false
+        Navigation.shared.path = []
+    }
+
+    /// A newer history mark removed tasks: from this phone's own clear, or a clear made on another
+    /// phone seen in the feed or status. Drops what belonged to them and passes the mark on.
+    private func historyPurged(_ removed: [String], mark: Int) {
+        var b = book
+        if !LocalHistoryWipe.forgetAccepted(taskIds: removed, book: &b, photosDir: photosDir, uploadsDir: uploadsDir).isEmpty {
+            book = b
+            saveBook()
+        }
+        BackgroundTransfer.shared.cancelWaits(taskIds: removed)
+        if !removed.isEmpty {
+            UNUserNotificationCenter.current().removeDeliveredNotifications(withIdentifiers: removed)
+        }
+        PhoneWatchLink.shared.pushHistoryMark(mark)
+        // Leave a screen whose conversation or answer is gone.
+        let nav = Navigation.shared
+        let stale = nav.path.contains { route in
+            switch route {
+            case .conversation(let id): return thread(id).isEmpty
+            case .answer(let id): return store.task(id) == nil
+            case .settings: return false
+            }
+        }
+        if stale { nav.path = [] }
     }
 
     // MARK: Settings

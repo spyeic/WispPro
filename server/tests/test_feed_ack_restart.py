@@ -51,7 +51,7 @@ async def test_feed_cursor_and_pagination(tmp_path, make_client):
             break
     assert sorted(set(seen)) == sorted(ids) and len(seen) == len(ids)  # each task once, latest state
     empty = await feed(client, since=cursor, limit=2)
-    assert empty == {"tasks": [], "cursor": cursor, "has_more": False}
+    assert empty == {"tasks": [], "cursor": cursor, "has_more": False, "history_mark": 0}
     far = await feed(client, since=10_000)
     assert far["cursor"] == 10_000
 

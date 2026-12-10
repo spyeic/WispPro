@@ -27,6 +27,10 @@ struct AnswerListView: View {
                 }
         }
         .onAppear(perform: autoOpen)
+        // History cleared: the open answer is gone, back to the (now empty) list.
+        .onChange(of: store.purges) { _, _ in
+            if path.contains(where: { store.task($0) == nil }) { path = [] }
+        }
     }
 
     @ViewBuilder private var content: some View {

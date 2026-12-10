@@ -33,13 +33,34 @@ final class PhoneWatchLink: NSObject, WCSessionDelegate {
         return "Wisp on Apple Watch receives the pairing automatically."
     }
 
-    /// Sends the current Mac address and pairing key. The latest context replaces older ones.
+    private let historyMarkKey = "wisp.watchHistoryMark"
+
+    /// Sends the current Mac address, pairing key and history mark. The latest context replaces
+    /// older ones, so a watch that was off or out of range still gets the newest mark.
     func pushCredentials() {
         guard ready else { return }
         let p = PairingStore.shared
         let ctx: [String: Any] = [WatchLink.address: p.address, WatchLink.pairingKey: p.key,
+                                  WatchLink.historyMark: defaults.integer(forKey: historyMarkKey),
                                   WatchLink.updatedAt: Date().timeIntervalSince1970]
         try? WCSession.default.updateApplicationContext(ctx)
+    }
+
+    /// Tells the watch to purge now: a message when Wisp on the watch is reachable, and the
+    /// application context (delivered later, also in the background) in any case.
+    func pushHistoryMark(_ mark: Int) {
+        noteHistoryMark(mark)
+        guard ready else { return }
+        pushCredentials()
+        if WCSession.default.isReachable {
+            WCSession.default.sendMessage([WatchLink.historyMark: mark], replyHandler: nil, errorHandler: nil)
+        }
+    }
+
+    /// Records the phone's current history mark for the next context (also when a reset Mac
+    /// lowered it), without sending anything.
+    func noteHistoryMark(_ mark: Int) {
+        defaults.set(mark, forKey: historyMarkKey)
     }
 
     /// Pushes a terminal task once.

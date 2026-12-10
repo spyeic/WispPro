@@ -64,6 +64,32 @@ final class PhoneFlowUITests: XCTestCase {
         }
     }
 
+    /// Sends a request to the Mac and returns the decoded JSON object and the HTTP status.
+    private func macRequest(_ path: String, method: String = "GET", form: [String: String]? = nil) throws -> ([String: Any], Int) {
+        var req = URLRequest(url: URL(string: env["WISP_ADDRESS"]! + path)!)
+        req.httpMethod = method
+        req.setValue("Bearer \(env["WISP_KEY"]!)", forHTTPHeaderField: "Authorization")
+        if let form {
+            let boundary = "wisp-e2e-\(UUID().uuidString)"
+            req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+            var body = ""
+            for (k, v) in form {
+                body += "--\(boundary)\r\nContent-Disposition: form-data; name=\"\(k)\"\r\n\r\n\(v)\r\n"
+            }
+            body += "--\(boundary)--\r\n"
+            req.httpBody = Data(body.utf8)
+        }
+        let done = expectation(description: path)
+        var result: ([String: Any], Int)?
+        URLSession.shared.dataTask(with: req) { data, response, _ in
+            let obj = data.flatMap { try? JSONSerialization.jsonObject(with: $0) as? [String: Any] } ?? [:]
+            result = (obj, (response as? HTTPURLResponse)?.statusCode ?? 0)
+            done.fulfill()
+        }.resume()
+        wait(for: [done], timeout: 15)
+        return try XCTUnwrap(result, "no reply from the Mac for \(path)")
+    }
+
     /// Share of dark pixels and of strongly coloured pixels in an image (a thumbnail of a page).
     static func ink(_ image: UIImage) -> (dark: Double, colour: Double) {
         // At full resolution: downscaled, the thin text of a thumbnail washes out to background.
@@ -230,5 +256,74 @@ final class PhoneFlowUITests: XCTestCase {
         let arrived = banner.waitForExistence(timeout: 90)
         shot("ios-11-notification-while-backgrounded")
         XCTAssertTrue(arrived, "no notification while Wisp was in the background")
+    }
+
+    func testE_ClearHistory() throws {
+        // 1. Make sure the Mac has a task, and keep it busy for a while: a slow question asked from
+        //    "another device" (straight to the Mac). The phone gets it from the feed.
+        let (created, code) = try macRequest("/v1/tasks", method: "POST", form: [
+            "client_task_id": UUID().uuidString.lowercased(), "text": "[fake:delay=40] Clear history check"])
+        XCTAssertEqual(code, 201, "could not create a task on the Mac: \(created)")
+        let app = launch([], reset: false)
+        answerSystemAlerts()
+        let rows = app.cells
+        XCTAssertTrue(rows.firstMatch.waitForExistence(timeout: 20), "no conversation on the phone before the clear")
+        shot("clear-01-list-before")
+
+        // 2. Settings → Clear History: the Mac is still solving, so it refuses and nothing is wiped.
+        app.buttons["Settings"].tap()
+        let clear = app.buttons["clearHistory"]
+        for _ in 0..<6 where !clear.isHittable { app.swipeUp() }
+        XCTAssertTrue(clear.waitForExistence(timeout: 5) && clear.isEnabled)
+        shot("clear-02-settings-section")
+        clear.tap()
+        // The dialog's destructive button (not the Settings row, which has the same title).
+        let sheetConfirm = app.buttons.matching(NSPredicate(format: "label == 'Clear History' AND identifier != 'clearHistory'")).firstMatch
+        XCTAssertTrue(sheetConfirm.waitForExistence(timeout: 5), "no confirmation")
+        XCTAssertTrue(app.staticTexts.containing(NSPredicate(format: "label CONTAINS 'cannot be undone'")).firstMatch.exists,
+                      "the confirmation must say it cannot be undone")
+        shot("clear-03-confirmation")
+        sheetConfirm.tap()
+        let busy = app.alerts.staticTexts["A question is still being solved. Try again when it finishes."]
+        XCTAssertTrue(busy.waitForExistence(timeout: 10), "no busy message while the Mac is solving")
+        shot("clear-04-busy")
+        app.alerts.buttons["OK"].tap()
+        let afterRefusal = (try macRequest("/v1/feed?since=0&limit=50").0["tasks"] as? [Any]) ?? []
+        XCTAssertFalse(afterRefusal.isEmpty, "a refused clear must not delete anything on the Mac")
+        XCTAssertTrue(app.navigationBars["Settings"].exists, "a refused clear must stay in Settings")
+
+        // Wait until the Mac has nothing queued or running.
+        let deadline = Date().addingTimeInterval(120)
+        while Date() < deadline {
+            let tasks = (try macRequest("/v1/feed?since=0&limit=50").0["tasks"] as? [[String: Any]]) ?? []
+            if !tasks.contains(where: { ["queued", "running"].contains($0["status"] as? String ?? "") }) { break }
+            sleep(2)
+        }
+
+        // 3. Clear for real: back to an empty conversation list.
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        clear.tap()
+        XCTAssertTrue(sheetConfirm.waitForExistence(timeout: 5))
+        sheetConfirm.tap()
+        let empty = app.staticTexts["No questions yet"]
+        XCTAssertTrue(empty.waitForExistence(timeout: 15), "the conversation list is not empty after the clear")
+        XCTAssertTrue(app.navigationBars["Wisp"].exists, "not back on the conversation list")
+        XCTAssertFalse(app.staticTexts["Conversations"].exists, "the list still has a Conversations section")
+        sleep(1)
+        shot("clear-05-list-after")
+
+        // 4. The Mac's feed is empty and reports the new mark.
+        let (feed, status) = try macRequest("/v1/feed?since=0&limit=50")
+        XCTAssertEqual(status, 200)
+        XCTAssertEqual((feed["tasks"] as? [Any])?.count, 0, "the Mac still has tasks after the clear")
+        XCTAssertGreaterThan(feed["history_mark"] as? Int ?? 0, 0)
+
+        // A relaunch with a full sync does not bring anything back.
+        app.terminate()
+        let again = launch([], reset: false)
+        XCTAssertTrue(again.staticTexts["No questions yet"].waitForExistence(timeout: 15))
+        again.staticTexts["No questions yet"].swipeDown()
+        sleep(2)
+        XCTAssertTrue(again.staticTexts["No questions yet"].exists, "cleared history came back after a refresh")
     }
 }

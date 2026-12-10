@@ -86,14 +86,30 @@ struct TaskCollection: Codable, Equatable {
     private(set) var tasks: [String: WispTask] = [:]
     /// Highest feed `seq` this device has consumed. Persisted.
     private(set) var cursor: Int = 0
+    /// Highest history mark this device has seen (contract: "History mark"): the seq at which the
+    /// Mac's history was last cleared. Every task with `seq <= historyMark` is gone on the Mac, so
+    /// it is never stored again. Persisted; snapshots written before it existed decode as 0.
+    private(set) var historyMark: Int = 0
 
-    init(tasks: [WispTask] = [], cursor: Int = 0) {
+    init(tasks: [WispTask] = [], cursor: Int = 0, historyMark: Int = 0) {
+        self.historyMark = historyMark
         for t in tasks { _ = upsert(t) }
         self.cursor = cursor
     }
 
+    private enum CodingKeys: String, CodingKey { case tasks, cursor, historyMark }
+
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        tasks = try c.decode([String: WispTask].self, forKey: .tasks)
+        cursor = try c.decode(Int.self, forKey: .cursor)
+        historyMark = try c.decodeIfPresent(Int.self, forKey: .historyMark) ?? 0
+    }
+
     @discardableResult
     mutating func upsert(_ incoming: WispTask) -> UpsertResult {
+        // Cleared on the Mac: a late copy (an old feed page, a wait reply, a watch push) stays gone.
+        if incoming.seq <= historyMark { return .stale }
         guard let existing = tasks[incoming.taskId] else {
             tasks[incoming.taskId] = incoming
             return .inserted
@@ -121,6 +137,32 @@ struct TaskCollection: Codable, Equatable {
     }
 
     mutating func resetCursor() { cursor = 0 }
+
+    /// Applies a history mark reported by the Mac. A newer mark removes every task with
+    /// `seq <= mark` and returns their ids; an equal or older mark changes nothing and returns nil.
+    /// The cursor stays as it is: seq never goes back on a clear, so it is still valid.
+    @discardableResult
+    mutating func applyHistoryMark(_ mark: Int) -> [String]? {
+        guard mark > historyMark else { return nil }
+        let gone = tasks.values.filter { $0.seq <= mark }.map(\.taskId).sorted()
+        for id in gone { tasks.removeValue(forKey: id) }
+        historyMark = mark
+        return gone
+    }
+
+    /// The mark from a feed page requested with `since`. Besides `applyHistoryMark`, a since=0
+    /// page that shows the Mac's seq went backwards (its data directory was reset) with a lower
+    /// mark adopts that mark without removing anything, so the reset Mac's tasks are accepted and
+    /// its next clear is recognised.
+    @discardableResult
+    mutating func applyHistoryMark(from feed: FeedResponse, requestedSince since: Int) -> [String]? {
+        guard let mark = feed.historyMark else { return nil }
+        if since == 0, cursor != 0, feed.cursor < cursor, mark < historyMark {
+            historyMark = mark
+            return nil
+        }
+        return applyHistoryMark(mark)
+    }
 
     mutating func remove(_ taskId: String) { tasks.removeValue(forKey: taskId) }
 

@@ -661,5 +661,6 @@
     }
   ],
   "cursor": 10,
-  "has_more": false
+  "has_more": false,
+  "history_mark": 0
 }

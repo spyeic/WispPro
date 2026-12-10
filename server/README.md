@@ -158,6 +158,7 @@ LOCAL_MODEL=qwen2.5vl:7b
 - 限制：图片数、单张字节数、像素数（Pillow 解码校验，防解压炸弹）、文字长度、排队长度、并发数。图片在交给 CLI 之前会去除 EXIF 等元数据并按 EXIF 方向转正。
 - 保留期：原图 `IMAGE_RETENTION_SECONDS`（默认 1 天）；任务与答案 `TASK_RETENTION_DAYS`（默认 30 天）且最多 `MAX_STORED_TASKS` 个；资源随引用它的任务删除。清理每 `CLEANUP_INTERVAL_SECONDS` 运行一次。
 - 日志只记录任务 ID、状态、耗时和错误类型；不记录题目、答案、用户文件名或密钥。HTTP 访问日志已关闭。
+- 清空历史：iPhone 设置页的 “Clear History” 调用 `POST /v1/history/clear`，在一个事务里删除所有会话、任务、原图和答案资源（数据库行和文件）。有任务在 `queued` 或 `running` 时返回 `409 history_busy`，不会中断正在进行的模型调用。`seq` 继续递增，清空本身占一个 `seq`，记为 `history_mark`，并出现在 `/v1/feed` 和 `/v1/status` 里；使用同一配对密钥的其他设备下次同步看到更大的 `history_mark` 时清掉本地副本。不可撤销。
 
 ## 持续运行
 

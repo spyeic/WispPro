@@ -14,7 +14,7 @@ bottom, and must not rename or remove existing fields. Clients ignore unknown fi
   Request-level codes: `unauthorized` (401), `not_found` (404), `empty_request` (400),
   `invalid_request` (400), `too_many_images` (413), `image_too_large` (413),
   `image_too_many_pixels` (413), `text_too_long` (413), `unsupported_image_type` (415),
-  `queue_full` (429).
+  `queue_full` (429), `history_busy` (409).
 
 ## Endpoints
 
@@ -31,11 +31,13 @@ bottom, and must not rename or remove existing fields. Clients ignore unknown fi
   "runner_ready": true,
   "runner_error": null,
   "limits": {"max_images": 8, "max_image_bytes": 10485760, "max_image_pixels": 40000000,
-             "max_text_chars": 4000, "task_timeout_seconds": 300}
+             "max_text_chars": 4000, "task_timeout_seconds": 300},
+  "history_mark": 0
 }
 ```
 `inference_mode` is `codex_chatgpt`, `local_model` or `fake`. `data_leaves_lan` is what the app
 shows in Settings. `runner_error` is `{"code", "message"}` using the task error codes below.
+`history_mark` is the same value as in the feed (see "History mark" below).
 
 ### `POST /v1/tasks` (multipart/form-data)
 | part | required | meaning |
@@ -54,14 +56,16 @@ again, whatever the body contains). One task is exactly one model invocation wit
 (`completed` / `failed`) or `wait` seconds pass, then returns the current state.
 
 ### `GET /v1/feed?since=<int>&limit=<1..50>&wait=<0..60>`
-`{"tasks": [Task], "cursor": 57, "has_more": false}`
+`{"tasks": [Task], "cursor": 57, "has_more": false, "history_mark": 0}`
 
 Every task state change (created, running, completed, failed, delivery ack) assigns the task a
 new, strictly increasing server-wide `seq`.
 - `since` omitted or `0`: the most recent `limit` tasks, ascending by `seq`.
 - `since=N`: tasks with `seq > N`, ascending, at most `limit`; `has_more` tells the client to call again.
 - `cursor`: the highest `seq` returned, or `since` when the list is empty. Clients persist it.
-- `wait`: hold until something newer than `since` exists or the wait elapses.
+- `wait`: hold until something newer than `since` exists, the history is cleared, or the wait
+  elapses.
+- `history_mark`: see "History mark" below.
 
 Clients upsert by `task_id`; receiving the same task twice must never create a second entry.
 
@@ -81,6 +85,27 @@ clients cache forever by id. Assets live as long as the task that references the
 Body `{"device": "watch"}` or `{"device": "phone"}`. Idempotent; the first ack records the
 timestamp. Response `{"task": Task}`. This is how "Mac finished" and "watch received" stay
 distinct: the watch acks after it has stored the answer **and** its assets locally.
+
+### `POST /v1/history/clear`
+No body. Deletes every conversation, task, retained image and answer asset on the Mac, rows and
+files, in one transaction. Response `200`:
+```json
+{"cleared": true, "history_mark": 58}
+```
+- Refused with `409` and code `history_busy` while any task is `queued` or `running`; nothing is
+  deleted and no running model call is cancelled. Try again once it is terminal.
+- The clear takes a `seq` of its own: `seq` stays strictly increasing across clears, so feed cursors
+  stay valid, and every task created afterwards has `seq > history_mark`.
+- A clear is not undoable. Every device that uses the same pairing key purges its copy when it
+  next sees the new mark.
+
+### History mark
+`history_mark` (integer, in `GET /v1/feed` and `GET /v1/status`) is the `seq` at which history
+was last cleared, `0` if never. It only increases (unless the Mac's data directory itself is
+deleted, which resets `seq` too). A client stores the highest mark it has seen; when the Mac
+reports a higher one, the client deletes every local task with `seq <= history_mark` and the
+assets only those tasks used, then stores the mark; it ignores any later copy of a task with
+`seq <= history_mark`. Its feed cursor stays valid. Clients that do not know the field ignore it.
 
 ## Task
 
@@ -188,3 +213,6 @@ block or inline types they do not know.
   - Asset ids are 32 lowercase hex characters (truncated SHA-256 of the PNG bytes).
   - A local-model provider that is unreachable or does not serve the configured model fails the
     task with `cli_failed` and an explanatory `message` (no new error code).
+- v1 addition (2026-12-10, additive): `POST /v1/history/clear` (Clear History in the iPhone app),
+  request error code `history_busy` (409), and the field `history_mark` in `GET /v1/feed` and
+  `GET /v1/status`. A feed long poll also returns early when the history is cleared.

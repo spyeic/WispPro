@@ -7,6 +7,10 @@ enum WatchLink {
     static let pairingKey = "pairingKey"
     static let updatedAt = "updatedAt"
 
+    /// applicationContext and sendMessage: the newest history mark the phone knows (Int). The watch
+    /// purges every task the mark covers, as it would on seeing the mark in the feed.
+    static let historyMark = "historyMark"
+
     /// transferUserInfo: one task, encoded with WispJSON.
     static let taskJSON = "taskJSON"
 

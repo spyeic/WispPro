@@ -86,7 +86,23 @@ test "$(json 'd["task"]["seq"]' <<<"$A1")" = "$(json 'd["task"]["seq"]' <<<"$A2"
 step "conversation"
 curl -sf -H "$AUTH" "$BASE/v1/conversations/$CONV" | json '[t["request"]["text"] for t in d["conversation"]["tasks"]], d["conversation"]["images_available"]'
 
+step "clear history: everything gone, seq kept, mark in feed and status"
+LAST=$(curl -sf -H "$AUTH" "$BASE/v1/feed?since=0&limit=50" | json 'd["cursor"]')
+test "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$BASE/v1/history/clear")" = 401
+MARK=$(curl -sf -X POST -H "$AUTH" "$BASE/v1/history/clear" | json 'd["history_mark"]')
+echo "cursor before=$LAST mark=$MARK"; test "$MARK" -gt "$LAST"
+test "$(curl -sf -H "$AUTH" "$BASE/v1/feed?since=0" | json 'len(d["tasks"]), d["history_mark"]')" = "(0, $MARK)"
+test "$(curl -sf -H "$AUTH" "$BASE/v1/feed?since=$LAST" | json 'len(d["tasks"]), d["cursor"]')" = "(0, $LAST)"
+test "$(curl -sf -H "$AUTH" "$BASE/v1/status" | json 'd["history_mark"]')" = "$MARK"
+test "$(curl -s -o /dev/null -w '%{http_code}' -H "$AUTH" "$BASE/v1/tasks/$TASK")" = 404
+test -z "$(find "$WORK/data/images" "$WORK/data/assets" -type f)"
+CTID3=$("$PY" -c 'import uuid; print(uuid.uuid4())')
+curl -sf -H "$AUTH" -F client_task_id=$CTID3 -F text='After the clear.' "$BASE/v1/tasks" > "$WORK/after.json"
+test "$(json 'd["task"]["seq"]' < "$WORK/after.json")" -gt "$MARK"
+test "$(curl -sf -H "$AUTH" "$BASE/v1/feed?since=$MARK" | json 'len(d["tasks"])')" = 1
+echo "cleared; a new task after the clear gets seq > $MARK"
+
 step "server log (must not contain question text or key)"
 cat "$WORK/server.log"
-! grep -q -e 'Solve all' -e 'Explain step' -e "$KEY" -e page1.png "$WORK/server.log"
+! grep -q -e 'Solve all' -e 'Explain step' -e "$KEY" -e page1.png -e 'After the clear' "$WORK/server.log"
 echo "SMOKE TEST PASSED"

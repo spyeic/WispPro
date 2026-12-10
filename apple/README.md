@@ -98,7 +98,7 @@ cd apple
 xcodebuild -project Wisp.xcodeproj -scheme Wisp -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' -derivedDataPath build/DerivedData test
 ```
 
-覆盖：服务端真实 fixture 的解码与资源尺寸校验、未知字段和未知块/行内类型的容忍、按 `task_id` 去重与旧 seq 不覆盖新数据、feed 游标（翻页、`since=0` 不跳过未读、服务端重置检测）、同一结果重复同步不产生变化、手表“所有资源落盘后才 ack”、资源缺失时不 ack、重试复用 `client_task_id`、双击只登记一次、multipart 保持图片顺序、纯文字追问、HEIC/PNG 转 JPEG 并满足服务端限制、每份答案最多一条通知、缓存按数量/字节淘汰且不淘汰正在显示的答案、状态映射（含“手表已收到”）、题号解析与按大题分组。
+覆盖：服务端真实 fixture 的解码与资源尺寸校验、未知字段和未知块/行内类型的容忍、按 `task_id` 去重与旧 seq 不覆盖新数据、feed 游标（翻页、`since=0` 不跳过未读、服务端重置检测）、同一结果重复同步不产生变化、手表“所有资源落盘后才 ack”、资源缺失时不 ack、重试复用 `client_task_id`、双击只登记一次、multipart 保持图片顺序、纯文字追问、HEIC/PNG 转 JPEG 并满足服务端限制、每份答案最多一条通知、缓存按数量/字节淘汰且不淘汰正在显示的答案、状态映射（含“手表已收到”）、题号解析与按大题分组、清空历史（更大的 `history_mark` 才清除、旧字段缺失时照常解码、iPhone 本地清空）。
 
 端到端 UI 测试使用 `WispE2E` scheme。两个终端都从仓库根目录开始。先在终端 1 启动假模式服务，再向模拟器相册加入样例图。如果修改过 Bundle ID 前缀，把下方的 `dev.wisp.Wisp` 换成实际的 Bundle ID。
 
@@ -128,7 +128,7 @@ TEST_RUNNER_WISP_ADDRESS="$WISP_TEST_ADDRESS" TEST_RUNNER_WISP_KEY="$WISP_TEST_K
   xcodebuild -project Wisp.xcodeproj -scheme WispE2E -destination 'platform=iOS Simulator,name=iPhone 17,OS=27.2' -derivedDataPath build/DerivedData -parallel-testing-enabled NO test
 ```
 
-测试 A：用 `-WispComposeLibrary 3,1,2` 按“选项、题干、坐标图”的顺序预先选中三张图，连点两次发送 → 选择器立即关闭、会话页显示“Preparing 3 photos…” → 准备结束后 5 秒内任务已到 Mac（直接上传） → 上传/等待（Mac 的 feed 里只有一个三张图的任务；会话里本地缩略图依次是选项、题干、坐标图） → 等待 → 解题中 → Mac 已完成 → 打开答案 → 发送纯文字追问 “Explain step 2.” 并等到第二份回复。测试 B：重新启动后从磁盘和 feed 找回会话。测试 C：停掉服务后运行，缓存答案仍可打开。测试 D：在最新的会话里发送一条纯文字追问后立即回到主屏幕，答案完成时 App 在后台收到等待请求的结果并发出唯一的通知。截图写到 `TEST_RUNNER_WISP_SHOTS` 指定的目录。
+测试 A：用 `-WispComposeLibrary 3,1,2` 按“选项、题干、坐标图”的顺序预先选中三张图，连点两次发送 → 选择器立即关闭、会话页显示“Preparing 3 photos…” → 准备结束后 5 秒内任务已到 Mac（直接上传） → 上传/等待（Mac 的 feed 里只有一个三张图的任务；会话里本地缩略图依次是选项、题干、坐标图） → 等待 → 解题中 → Mac 已完成 → 打开答案 → 发送纯文字追问 “Explain step 2.” 并等到第二份回复。测试 B：重新启动后从磁盘和 feed 找回会话。测试 C：停掉服务后运行，缓存答案仍可打开。测试 D：在最新的会话里发送一条纯文字追问后立即回到主屏幕，答案完成时 App 在后台收到等待请求的结果并发出唯一的通知。测试 E：直接在 Mac 上建一个慢任务，设置页点 “Clear History” 并确认 → 提示 “A question is still being solved…”，Mac 上什么都没删 → 等任务结束后再清空 → 回到空的会话列表，Mac 的 feed 也为空，重启并下拉刷新后不会恢复。截图写到 `TEST_RUNNER_WISP_SHOTS` 指定的目录。
 
 整套测试运行期间保持假模式服务在线。要验证测试 C 的离线场景，先完成整套运行，再停止服务，用同一模拟器和配对参数加上 `-only-testing:WispUITests/PhoneFlowUITests/testC_OfflineShowsCachedAnswers` 单独运行测试 C。
 
@@ -177,6 +177,8 @@ TEST_RUNNER_WISP_ADDRESS="$WISP_TEST_ADDRESS" TEST_RUNNER_WISP_KEY="$WISP_TEST_K
 只有 iPhone 发通知，每份答案最多一条。iPhone 锁屏时 iOS 会把它转到手表上显示；手表 App 自己从不发通知。错过通知或关闭预览时，打开手表上的 Wisp，最新答案就在列表第一行，一次点击进入。
 
 ## 缓存与离线
+
+- 清空历史：设置页底部的 “Clear History”（演示模式下不显示）。确认后先请 Mac 删除全部会话和答案（`POST /v1/history/clear`），Mac 确认后才清空 iPhone 本地：任务、提交记录、本地照片副本、上传正文、“已通知”集合和缓存的 PNG，取消后台会话中的相关传输，移除已送达的 Wisp 通知，并通过 WatchConnectivity（applicationContext，手表 App 在前台时另发 sendMessage）让手表立即清空；配对地址和密钥保留。本机还有照片在准备或上传时按钮不可用。Mac 上还有题目在解时提示 “A question is still being solved. Try again when it finishes.”，网络错误时显示错误原因，两种情况本地都不删除。其他使用同一配对密钥的 iPhone 和手表在下次同步时从 feed 或 status 的 `history_mark` 得知清空，删除本地副本。
 
 - 手表保存最近 60 份答案和它们的所有 PNG（上限约 80 MB），超出时淘汰最旧的；正在显示的答案不会被淘汰；只删除没有任何保留答案引用的资源。iPhone 上限为 300 份 / 300 MB。
 - 重复同步同一结果不会产生新条目，也不会改变界面（按 `task_id` 去重，旧的 `seq` 不会覆盖新的）。

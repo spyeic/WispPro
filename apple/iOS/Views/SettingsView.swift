@@ -7,6 +7,9 @@ struct SettingsView: View {
     @State private var revealKey = false
     @State private var testing = false
     @State private var testResult: Result<ServerStatus, APIError>?
+    @State private var confirmingClear = false
+    @State private var clearing = false
+    @State private var clearError: String?
 
     var body: some View {
         Form {
@@ -78,11 +81,70 @@ struct SettingsView: View {
                 Text("The watch downloads answers from the Mac directly whenever you open Wisp on it, through your iPhone when it is nearby (locked is fine) or over Wi-Fi.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
+
+            if model.canOfferClearHistory {
+                clearHistorySection
+            }
         }
         .navigationTitle("Settings")
+        .alert("History Not Cleared", isPresented: Binding(get: { clearError != nil }, set: { if !$0 { clearError = nil } })) {
+            Button("OK", role: .cancel) { clearError = nil }
+        } message: {
+            Text(clearError ?? "")
+        }
         .onAppear {
             address = model.pairing.address
             key = model.pairing.key
+        }
+    }
+
+    private var clearHistorySection: some View {
+        let busy = model.clearHistoryBlockedBySubmission
+        return Section {
+            Button(role: .destructive) {
+                confirmingClear = true
+            } label: {
+                HStack {
+                    Label("Clear History", systemImage: "trash")
+                    if clearing {
+                        Spacer()
+                        ProgressView()
+                    }
+                }
+            }
+            .disabled(!model.isPaired || busy || clearing)
+            .accessibilityIdentifier("clearHistory")
+            // On the button, not the Form: iOS presents the dialog as a popover anchored to the
+            // view that owns the modifier, so it points at this row.
+            .confirmationDialog("Clear all history?", isPresented: $confirmingClear, titleVisibility: .visible) {
+                Button("Clear History", role: .destructive) { clearHistory() }
+                    .accessibilityIdentifier("confirmClearHistory")
+                Button("Cancel", role: .cancel) {}
+            } message: {
+                Text("This deletes every question and answer on your Mac and on every device that uses this pairing key, including this iPhone and its Apple Watch. It cannot be undone.")
+            }
+        } footer: {
+            if busy {
+                Text("Available once the question you are sending has finished uploading.")
+                    .accessibilityIdentifier("clearHistoryBusyNote")
+            } else {
+                Text("Deletes every question and answer on your Mac and on every device that uses this pairing key.")
+            }
+        }
+    }
+
+    private func clearHistory() {
+        clearing = true
+        Task {
+            do {
+                try await model.clearHistory()
+            } catch {
+                let e = APIError.from(error)
+                clearError = e.code == "history_busy"
+                    ? "A question is still being solved. Try again when it finishes."
+                    : (e.errorDescription ?? "The history could not be cleared.")
+            }
+            clearing = false
         }
     }
 

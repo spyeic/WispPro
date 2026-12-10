@@ -13,5 +13,6 @@
     "max_image_pixels": 40000000,
     "max_text_chars": 4000,
     "task_timeout_seconds": 300
-  }
+  },
+  "history_mark": 0
 }

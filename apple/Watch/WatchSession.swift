@@ -39,9 +39,19 @@ final class WatchSession: NSObject, WCSessionDelegate {
         Task { @MainActor in self.model?.receivedAsset() }
     }
 
+    /// Clear History on the phone: purge now instead of at the next sync.
+    func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
+        guard let mark = message[WatchLink.historyMark] as? Int else { return }
+        Task { @MainActor in self.model?.applyHistoryMark(mark) }
+    }
+
     private func applyContext(_ ctx: [String: Any]) {
         let address = ctx[WatchLink.address] as? String ?? ""
         let key = ctx[WatchLink.pairingKey] as? String ?? ""
-        Task { @MainActor in self.model?.applyCredentials(address: address, key: key) }
+        let mark = ctx[WatchLink.historyMark] as? Int
+        Task { @MainActor in
+            if let mark { self.model?.applyHistoryMark(mark) }
+            self.model?.applyCredentials(address: address, key: key)
+        }
     }
 }

@@ -32,6 +32,9 @@ final class NotifyGuard {
 
     func hasNotified(_ taskId: String) -> Bool { lock.withLock { ids.contains(taskId) } }
 
+    /// Forgets every id (Clear History).
+    func reset() { lock.withLock { defaults.removeObject(forKey: key) } }
+
     /// Returns true exactly once per task id; the id is recorded before returning.
     func claim(_ taskId: String) -> Bool {
         lock.withLock {

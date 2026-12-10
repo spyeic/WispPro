@@ -189,6 +189,13 @@ final class APIClient {
         try decode(ConversationEnvelope.self, try await send(request("/v1/conversations/\(id)"))).conversation
     }
 
+    /// Clears all history on the Mac (every device with this pairing key purges on the new mark).
+    /// Returns the new history mark. A busy Mac answers 409 `history_busy`.
+    func clearHistory() async throws -> Int {
+        let r = request("/v1/history/clear", method: "POST", timeout: 30)
+        return try decode(ClearHistoryResponse.self, try await send(r)).historyMark
+    }
+
     /// Foreground fallback used by tests and when no background session is available.
     func createTask(form: MultipartForm) async throws -> WispTask {
         var r = createTaskRequest(form: form)

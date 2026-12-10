@@ -82,6 +82,24 @@ final class BackgroundTransfer: NSObject, URLSessionDataDelegate, URLSessionDown
         }
     }
 
+    /// Clear History: cancels every transfer (waits, answer PNGs, uploads) except the uploads of
+    /// the submissions in `keepingUploads`, which are still on their way to the Mac.
+    func cancelAll(keepingUploads: Set<String>) {
+        let keep = Set(keepingUploads.map(Self.uploadDescription))
+        session.getAllTasks { tasks in
+            for t in tasks where !keep.contains(t.taskDescription ?? "") { t.cancel() }
+        }
+    }
+
+    /// Cancels the wait requests of tasks that no longer exist (cleared on the Mac).
+    func cancelWaits(taskIds: [String]) {
+        guard !taskIds.isEmpty else { return }
+        let gone = Set(taskIds.map(Self.waitDescription))
+        session.getAllTasks { tasks in
+            for t in tasks where gone.contains(t.taskDescription ?? "") { t.cancel() }
+        }
+    }
+
     func wait(taskId: String, client: APIClient) {
         let d = Self.waitDescription(taskId)
         guard claim(d) else { return }
@@ -145,7 +163,8 @@ final class BackgroundTransfer: NSObject, URLSessionDataDelegate, URLSessionDown
                 if apiError == nil, let env = try? WispJSON.decoder.decode(TaskEnvelope.self, from: data) {
                     self.lock.withLock { self.waitFailures[id] = 0 }
                     model.received(env.task) // re-arms itself while not terminal
-                } else if apiError?.code != "not_found" && apiError?.code != "unauthorized" {
+                } else if apiError?.code != "not_found" && apiError?.code != "unauthorized",
+                          (error as? URLError)?.code != .cancelled, model.store.task(id) != nil {
                     let n = self.lock.withLock { () -> Int in
                         self.waitFailures[id, default: 0] += 1
                         return self.waitFailures[id]!

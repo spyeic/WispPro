@@ -392,6 +392,14 @@ struct FeedResponse: Codable, Equatable {
     var tasks: [WispTask]
     var cursor: Int
     var hasMore: Bool
+    /// The seq at which the Mac's history was last cleared (0 if never). Absent from older Macs.
+    var historyMark: Int? = nil
+}
+
+/// Reply of `POST /v1/history/clear`.
+struct ClearHistoryResponse: Codable, Equatable {
+    var cleared: Bool
+    var historyMark: Int
 }
 
 struct Limits: Codable, Equatable {
@@ -415,6 +423,8 @@ struct ServerStatus: Codable, Equatable {
     var runnerReady: Bool?
     var runnerError: TaskError?
     var limits: Limits?
+    /// Same value as the feed's `history_mark`. Absent from older Macs.
+    var historyMark: Int?
 }
 
 struct HealthResponse: Codable { var ok: Bool; var service: String?; var apiVersion: Int? }

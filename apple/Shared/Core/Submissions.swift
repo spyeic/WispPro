@@ -126,6 +126,57 @@ struct SubmissionBook: Codable, Equatable {
         if let c = task.clientTaskId, records[c] != nil { return true }
         return record(taskId: task.taskId) != nil
     }
+
+    /// Whether a submission is still being prepared or uploaded on this phone. Clear History waits
+    /// for these: they may still become tasks on the Mac.
+    var hasSubmissionInFlight: Bool {
+        records.values.contains { $0.phase == .preparing || $0.phase == .uploading }
+    }
+}
+
+/// The phone's local side of Clear History, after the Mac confirmed the clear (the tasks themselves
+/// go through `TaskStore.applyHistoryMark`).
+enum LocalHistoryWipe {
+    /// Removes every submission that is not still preparing or uploading, together with its local
+    /// photo copies (`photosDir/<client_task_id>/`) and upload body (`uploadsDir/<client_task_id>.body`),
+    /// any file in those folders that belongs to no kept submission, and the notified-ids set.
+    /// Returns the removed client task ids.
+    @discardableResult
+    static func wipeSubmissions(book: inout SubmissionBook, photosDir: URL, uploadsDir: URL,
+                                notifyGuard: NotifyGuard) -> [String] {
+        let inFlight = Set(book.all.filter { $0.phase == .preparing || $0.phase == .uploading }.map(\.clientTaskId))
+        let removed = book.all.map(\.clientTaskId).filter { !inFlight.contains($0) }
+        for id in removed { book.remove(id) }
+        removeFiles(in: photosDir) { !inFlight.contains($0) }
+        removeFiles(in: uploadsDir) { name in
+            !inFlight.contains(name.hasSuffix(".body") ? String(name.dropLast(5)) : name)
+        }
+        notifyGuard.reset()
+        return removed
+    }
+
+    /// Another device cleared the history: drops this phone's accepted submissions of the removed
+    /// tasks with their local photo copies. Submissions that never reached the Mac stay.
+    /// Returns the removed client task ids.
+    @discardableResult
+    static func forgetAccepted(taskIds: [String], book: inout SubmissionBook, photosDir: URL,
+                               uploadsDir: URL) -> [String] {
+        let gone = Set(taskIds)
+        let removed = book.all.filter { $0.taskId.map(gone.contains) ?? false }.map(\.clientTaskId)
+        for id in removed {
+            book.remove(id)
+            try? FileManager.default.removeItem(at: photosDir.appendingPathComponent(id, isDirectory: true))
+            try? FileManager.default.removeItem(at: uploadsDir.appendingPathComponent(id + ".body"))
+        }
+        return removed
+    }
+
+    private static func removeFiles(in dir: URL, where shouldRemove: (String) -> Bool) {
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: dir.path)) ?? []
+        for name in names where shouldRemove(name) {
+            try? FileManager.default.removeItem(at: dir.appendingPathComponent(name))
+        }
+    }
 }
 
 /// Decides whether a terminal task deserves the single notification.

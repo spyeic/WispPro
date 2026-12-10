@@ -104,6 +104,7 @@ async def status(request: web.Request) -> web.Response:
         "runner_ready": err is None,
         "runner_error": None if err is None else {"code": err.code, "message": err.message},
         "limits": c.public_limits(),
+        "history_mark": manager.store.history_mark,
     })
 
 
@@ -259,6 +260,11 @@ async def ack(request: web.Request) -> web.Response:
     return web.json_response({"task": task})
 
 
+async def clear_history(request: web.Request) -> web.Response:
+    mark = request.app[MANAGER].clear_history()
+    return web.json_response({"cleared": True, "history_mark": mark})
+
+
 async def not_found(request: web.Request) -> web.Response:
     raise RequestError(404, "not_found", "Not found.")
 
@@ -305,6 +311,7 @@ def create_app(config, *, runner=None, clock=None, new_id=None, start_workers: b
     r.add_get("/v1/feed", feed)
     r.add_get("/v1/conversations/{conversation_id}", conversation)
     r.add_get("/v1/assets/{asset_id}", asset)
+    r.add_post("/v1/history/clear", clear_history)
     r.add_route("*", "/{tail:.*}", not_found)
     return app
 

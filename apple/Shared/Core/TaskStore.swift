@@ -35,6 +35,11 @@ final class TaskStore: ObservableObject {
     @Published private(set) var collection: TaskCollection
     @Published private(set) var flags: LocalFlags
     @Published var isSyncing = false
+    /// Counts purges by a newer history mark, so screens showing a purged answer can go back.
+    @Published private(set) var purges = 0
+
+    /// Runs after a newer history mark removed tasks (their ids, possibly none) and was stored.
+    var onPurge: ((_ removed: [String], _ mark: Int) -> Void)?
 
     /// Task ids currently on screen; eviction never removes them.
     var pinned: Set<String> = []
@@ -84,9 +89,40 @@ final class TaskStore: ObservableObject {
     @discardableResult
     func apply(feed: FeedResponse, since: Int) -> [UpsertResult] {
         var c = collection
+        // The mark first: a page after a clear carries only tasks newer than it.
+        let purged = c.applyHistoryMark(from: feed, requestedSince: since)
         let r = c.apply(feed: feed, requestedSince: since)
-        if c != collection { collection = c; save() }
+        if let purged {
+            commitPurge(c, removed: purged)
+        } else if c != collection {
+            collection = c; save()
+        }
         return r
+    }
+
+    /// Applies a history mark from the Mac (status, feed, the clear reply, or the phone's message to
+    /// the watch). A newer mark deletes every task it covers and the assets no remaining task uses.
+    /// Returns the removed ids, or nil when the mark is not newer than the one stored.
+    @discardableResult
+    func applyHistoryMark(_ mark: Int?) -> [String]? {
+        guard let mark else { return nil }
+        var c = collection
+        guard let removed = c.applyHistoryMark(mark) else { return nil }
+        commitPurge(c, removed: removed)
+        return removed
+    }
+
+    private func commitPurge(_ c: TaskCollection, removed: [String]) {
+        collection = c
+        for id in removed {
+            flags.opened.remove(id); flags.complete.remove(id); flags.acked.remove(id)
+        }
+        pinned.subtract(removed)
+        let kept = Set(c.all.flatMap { $0.assets.map(\.id) })
+        for id in assets.allIds() where !kept.contains(id) { assets.delete(id) }
+        save()
+        purges += 1
+        onPurge?(removed, c.historyMark)
     }
 
     func markOpened(_ id: String) {
