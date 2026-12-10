@@ -1,7 +1,8 @@
 import SwiftUI
 
-/// One answer. The first screen is the question label, the conclusion and the notice;
-/// date, model and actions are at the very end. Plain vertical ScrollView: Digital Crown scrolls.
+/// One answer. The first screen is the notice, the question label and the start of its working;
+/// each final answer follows its steps. Date, model and actions are at the very end.
+/// Plain vertical ScrollView: Digital Crown scrolls.
 struct AnswerDetailView: View {
     let taskId: String
     @EnvironmentObject private var store: TaskStore
@@ -9,7 +10,8 @@ struct AnswerDetailView: View {
     @State private var zoom: ZoomContent?
     @State private var expanded: Set<Int> = []
     @State private var showJump = false
-    @State private var jumpTarget: Int?
+    /// Anchor id to scroll to after the jump list closes.
+    @State private var jumpTarget: String?
     @State private var didDebugScroll = false
 
     var body: some View {
@@ -53,7 +55,7 @@ struct AnswerDetailView: View {
                 .environment(\.readingWidth, max(geo.size.width - 4, 80))
                 .onChange(of: jumpTarget) { _, target in
                     guard let target else { return }
-                    withAnimation { proxy.scrollTo(AnswerAnchor.item(target), anchor: .top) }
+                    withAnimation { proxy.scrollTo(target, anchor: .top) }
                     jumpTarget = nil
                 }
                 .onAppear { debugScroll(proxy, task: task) }
@@ -69,18 +71,21 @@ struct AnswerDetailView: View {
         }
         .sheet(isPresented: $showJump) {
             if let answer = task.answer {
-                JumpList(answer: answer) { i in
+                JumpList(answer: answer) { anchor in
                     showJump = false
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { jumpTarget = i }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { jumpTarget = anchor }
                 }
             }
         }
     }
 
-    /// Debug launch arguments `-WispScroll item.block|end` and `-WispZoom item.block`.
+    /// Debug launch arguments `-WispScroll item.block|g<group>|end`, `-WispZoom item.block` and `-WispJump YES`.
     private func debugScroll(_ proxy: ScrollViewProxy, task: WispTask) {
         guard !didDebugScroll else { return }
         didDebugScroll = true
+        if DemoMode.showsJumpList, let answer = task.answer, answer.items.count > 1 {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { showJump = true }
+        }
         if let target = DemoMode.scrollTarget {
             if let i = Int(target), let answer = task.answer, i < answer.items.count {
                 expanded.insert(i)
@@ -90,6 +95,9 @@ struct AnswerDetailView: View {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) {
                 if target == "end" {
                     proxy.scrollTo(AnswerAnchor.end, anchor: .bottom)
+                } else if target.hasPrefix("g"), let g = Int(target.dropFirst()) {
+                    // Main question g's header in the middle: the boundary with the group before it.
+                    proxy.scrollTo(AnswerAnchor.group(g), anchor: .center)
                 } else if let i = Int(target) {
                     proxy.scrollTo(AnswerAnchor.item(i), anchor: .top)
                 } else {
@@ -114,28 +122,61 @@ struct AnswerDetailView: View {
     }
 }
 
+/// "Jump to question". A multi-part answer lists each main question as a section ("Q1") with its
+/// subparts under it, each with a two-line preview of its answer, so a subpart's answer can be
+/// found and reached directly. Choosing a first subpart scrolls to the main question's header.
 struct JumpList: View {
     let answer: Answer
-    let onSelect: (Int) -> Void
+    /// The anchor id to scroll to.
+    let onSelect: (String) -> Void
 
     var body: some View {
         List {
-            ForEach(Array(answer.items.enumerated()), id: \.offset) { i, item in
-                Button {
-                    onSelect(i)
-                } label: {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(verbatim: ItemView.labelText(item.label ?? "\(i + 1)", language: answer.language))
-                            .font(.headline)
-                        Text(verbatim: item.conclusion.map(\.plainText).joined())
-                            .font(.footnote)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(2)
+            if let groups = QuestionGrouping.groups(for: answer) {
+                ForEach(Array(groups.enumerated()), id: \.offset) { g, group in
+                    Section {
+                        ForEach(Array(zip(group.items, group.subs).enumerated()), id: \.offset) { k, pair in
+                            row(pair.0, title: pair.1 ?? ItemView.labelText(group.main, language: answer.language),
+                                anchor: k == 0 ? AnswerAnchor.group(g) : AnswerAnchor.item(pair.0))
+                        }
+                    } header: {
+                        HStack(spacing: 5) {
+                            Capsule().fill(GroupTint(index: g).ink(.dark)).frame(width: 3, height: 14)
+                            Text(verbatim: ItemView.labelText(group.main, language: answer.language))
+                                .font(.headline)
+                                .foregroundStyle(GroupTint(index: g).ink(.dark))
+                        }
+                        .textCase(nil)
+                        .accessibilityElement(children: .combine)
                     }
+                }
+            } else {
+                ForEach(Array(answer.items.enumerated()), id: \.offset) { i, item in
+                    row(i, title: ItemView.labelText(item.label ?? "\(i + 1)", language: answer.language),
+                        anchor: AnswerAnchor.item(i))
                 }
             }
         }
         .navigationTitle("Questions")
+    }
+
+    private func row(_ i: Int, title: String, anchor: String) -> some View {
+        let item = answer.items[i]
+        return Button {
+            onSelect(anchor)
+        } label: {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(verbatim: title)
+                    .font(.headline)
+                Text(verbatim: item.conclusion.map(\.plainText).joined())
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+            }
+        }
+        // The row title alone ("(a)") would not say which main question it belongs to.
+        .accessibilityLabel(ItemView.labelText(item.label ?? "\(i + 1)", language: answer.language) + ": "
+                            + item.conclusion.map(\.plainText).joined())
     }
 }
 

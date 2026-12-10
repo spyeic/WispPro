@@ -19,6 +19,7 @@
 		1B1505EDC15876C4D29711F8 /* Multipart.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB6E710BA24C56635E51AD4B /* Multipart.swift */; };
 		21F8117357A2B1DF5B923E87 /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA5E5C2D5FD13B495D6CD3A /* Storage.swift */; };
 		227305BA44D4273766C69306 /* TaskStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1C920A6CA6DA7AF6B7572A4E /* TaskStateTests.swift */; };
+		A1B2C3D4E5F60718293A4B14 /* QuestionLabelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B02 /* QuestionLabelTests.swift */; };
 		233ABADB8B6DDB8E47F7E2D1 /* TaskStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 684CD7261552F8A23ABF5EBF /* TaskStore.swift */; };
 		24FD7C4559C05859DF2D8393 /* DecodingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC7AB2B138509FF5D6EAAB2F /* DecodingTests.swift */; };
 		2B36CD18C966D4C3A1446F5F /* Fixtures in Resources */ = {isa = PBXBuildFile; fileRef = 44FBCC533C0F8951C32A4D07 /* Fixtures */; };
@@ -40,6 +41,7 @@
 		57932D795779811EC7A0EE7A /* FeedSyncer.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9BB81A21F982FFDC9C63925 /* FeedSyncer.swift */; };
 		5FB14F0EC1E34D2D0E9E48E4 /* APIClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4C4B632B48461A751ACA870E /* APIClient.swift */; };
 		6A6EB278082F8D04641973B9 /* Submissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2C020312752D34211B3A5D /* Submissions.swift */; };
+		A1B2C3D4E5F60718293A4B12 /* QuestionLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B01 /* QuestionLabel.swift */; };
 		6F386CFA9A525AE8CF0A07D9 /* Storage.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EA5E5C2D5FD13B495D6CD3A /* Storage.swift */; };
 		7064AAD541B79DE3896E3399 /* Models.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD80823D51CA17728BBCB788 /* Models.swift */; };
 		7163531945F9720FBE72B5FC /* AssetImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2E0A330F825BBDD6B2CA73E /* AssetImages.swift */; };
@@ -70,12 +72,14 @@
 		DAAA7384F59DBA0F6F4945B6 /* ImagePrep.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30BE81CD9D9B74C17C4265A7 /* ImagePrep.swift */; };
 		DF5AF83EC08432D7E829E941 /* SubmissionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = B559D3B8B7BF663DB2A1141A /* SubmissionTests.swift */; };
 		DFCBA4972149DB9D4185AB12 /* Submissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2C020312752D34211B3A5D /* Submissions.swift */; };
+		A1B2C3D4E5F60718293A4B11 /* QuestionLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B01 /* QuestionLabel.swift */; };
 		E052BEA970FAC142ADC894BF /* AssetImages.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2E0A330F825BBDD6B2CA73E /* AssetImages.swift */; };
 		E0922DCD2E29D53D370155B1 /* FixtureLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7920591460AD964B035A83F5 /* FixtureLoader.swift */; };
 		EB530192016520E6AAED34A8 /* PhoneWatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96ADE2E956A345F7D90381BF /* PhoneWatchLink.swift */; };
 		ECD8F115B31AF06484FC41D5 /* Keychain.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D4609053E2EAFB768E0CEEC /* Keychain.swift */; };
 		ED60C256339C99035F2A08DE /* Wisp.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 0C383197BFECC700C7730D50 /* Wisp.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F05ADF6721AF44936E4280EB /* Submissions.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA2C020312752D34211B3A5D /* Submissions.swift */; };
+		A1B2C3D4E5F60718293A4B13 /* QuestionLabel.swift in Sources */ = {isa = PBXBuildFile; fileRef = A1B2C3D4E5F60718293A4B01 /* QuestionLabel.swift */; };
 		F11F539DBAB8B83C6A63FB5D /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 562B819D2FB5FBFE6BC7A07C /* WatchLink.swift */; };
 		F899637C477E15010029F730 /* AnswerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1EB374ED19E8C1D88D5AEDAC /* AnswerView.swift */; };
 		FA91530ACC0F427EB97D702E /* FixtureLoader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7920591460AD964B035A83F5 /* FixtureLoader.swift */; };
@@ -117,6 +121,7 @@
 		0D4609053E2EAFB768E0CEEC /* Keychain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Keychain.swift; sourceTree = "<group>"; };
 		17AD962001BB8F6A4447F3F2 /* ZoomViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZoomViews.swift; sourceTree = "<group>"; };
 		1C920A6CA6DA7AF6B7572A4E /* TaskStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TaskStateTests.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B02 /* QuestionLabelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionLabelTests.swift; sourceTree = "<group>"; };
 		1EA5E5C2D5FD13B495D6CD3A /* Storage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Storage.swift; sourceTree = "<group>"; };
 		1EB374ED19E8C1D88D5AEDAC /* AnswerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerView.swift; sourceTree = "<group>"; };
 		287134310C4BED24E4272788 /* AnswerListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerListView.swift; sourceTree = "<group>"; };
@@ -150,6 +155,7 @@
 		C2E0A330F825BBDD6B2CA73E /* AssetImages.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetImages.swift; sourceTree = "<group>"; };
 		C37C53BA9C853415CCDD9866 /* WatchModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchModel.swift; sourceTree = "<group>"; };
 		CA2C020312752D34211B3A5D /* Submissions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Submissions.swift; sourceTree = "<group>"; };
+		A1B2C3D4E5F60718293A4B01 /* QuestionLabel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuestionLabel.swift; sourceTree = "<group>"; };
 		CDFE9E5CD2F7C50B8FD06FD4 /* ComposeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComposeView.swift; sourceTree = "<group>"; };
 		CEC05E7CCEBCAC4B47DD34E5 /* AnswerDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnswerDetailView.swift; sourceTree = "<group>"; };
 		D09583BA7834F912FCE04F7C /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -207,6 +213,7 @@
 				FB6E710BA24C56635E51AD4B /* Multipart.swift */,
 				1EA5E5C2D5FD13B495D6CD3A /* Storage.swift */,
 				CA2C020312752D34211B3A5D /* Submissions.swift */,
+				A1B2C3D4E5F60718293A4B01 /* QuestionLabel.swift */,
 				0B79A0B567606BEC3229312F /* TaskState.swift */,
 				684CD7261552F8A23ABF5EBF /* TaskStore.swift */,
 				562B819D2FB5FBFE6BC7A07C /* WatchLink.swift */,
@@ -246,6 +253,7 @@
 				949BCAD3FB334637827F3CD2 /* ImagePrepRotationTests.swift */,
 				B559D3B8B7BF663DB2A1141A /* SubmissionTests.swift */,
 				1C920A6CA6DA7AF6B7572A4E /* TaskStateTests.swift */,
+				A1B2C3D4E5F60718293A4B02 /* QuestionLabelTests.swift */,
 				59557520371B9E2F9DBF28B7 /* TestSupport.swift */,
 			);
 			path = Tests;
@@ -453,8 +461,10 @@
 				6F386CFA9A525AE8CF0A07D9 /* Storage.swift in Sources */,
 				DF5AF83EC08432D7E829E941 /* SubmissionTests.swift in Sources */,
 				DFCBA4972149DB9D4185AB12 /* Submissions.swift in Sources */,
+				A1B2C3D4E5F60718293A4B11 /* QuestionLabel.swift in Sources */,
 				0164EA095E3B319CBAEA5157 /* TaskState.swift in Sources */,
 				227305BA44D4273766C69306 /* TaskStateTests.swift in Sources */,
+				A1B2C3D4E5F60718293A4B14 /* QuestionLabelTests.swift in Sources */,
 				233ABADB8B6DDB8E47F7E2D1 /* TaskStore.swift in Sources */,
 				B298CF388DE2F3DA5E3BE764 /* TestSupport.swift in Sources */,
 				B7941E78A0F2CD2D68F1085D /* WatchLink.swift in Sources */,
@@ -489,6 +499,7 @@
 				A25059E2A98E68211362FBC2 /* SettingsView.swift in Sources */,
 				21F8117357A2B1DF5B923E87 /* Storage.swift in Sources */,
 				6A6EB278082F8D04641973B9 /* Submissions.swift in Sources */,
+				A1B2C3D4E5F60718293A4B12 /* QuestionLabel.swift in Sources */,
 				A504191E9E9E02EE291558BC /* TaskState.swift in Sources */,
 				300F156350C0F884452E96E2 /* TaskStore.swift in Sources */,
 				B1B77C53F027A6167FA81ACD /* ThreadView.swift in Sources */,
@@ -514,6 +525,7 @@
 				3E53D1E01AAAE757EE4C7764 /* Multipart.swift in Sources */,
 				2C72538B30690F69385E1D7F /* Storage.swift in Sources */,
 				F05ADF6721AF44936E4280EB /* Submissions.swift in Sources */,
+				A1B2C3D4E5F60718293A4B13 /* QuestionLabel.swift in Sources */,
 				10BBB77F63D7695F14D9F718 /* TaskState.swift in Sources */,
 				7CC5CE611F90B2CBA41E2E4A /* TaskStore.swift in Sources */,
 				F11F539DBAB8B83C6A63FB5D /* WatchLink.swift in Sources */,

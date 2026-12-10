@@ -8,7 +8,7 @@ from pathlib import Path
 import pytest
 from PIL import Image
 
-from wisp_server.fake_samples import FOLLOWUP_SAMPLE_EN, FOLLOWUP_SAMPLE_ZH, MAIN_SAMPLE
+from wisp_server.fake_samples import FOLLOWUP_SAMPLE_EN, FOLLOWUP_SAMPLE_ZH, MAIN_SAMPLE, MULTIPART_SAMPLE
 from wisp_server.fixtures import FIXTURES_DIR, generate
 from wisp_server.model_schema import MODEL_OUTPUT_SCHEMA, ModelOutputError, parse_model_output
 
@@ -39,7 +39,7 @@ def test_model_schema_is_strict_mode_compatible():
     assert MODEL_OUTPUT_SCHEMA["type"] == "object"
 
 
-@pytest.mark.parametrize("sample", [MAIN_SAMPLE, FOLLOWUP_SAMPLE_EN, FOLLOWUP_SAMPLE_ZH])
+@pytest.mark.parametrize("sample", [MAIN_SAMPLE, MULTIPART_SAMPLE, FOLLOWUP_SAMPLE_EN, FOLLOWUP_SAMPLE_ZH])
 def test_fake_samples_validate(sample):
     parse_model_output(json.dumps(sample, ensure_ascii=False))
 
@@ -136,8 +136,10 @@ def test_fixture_contract_shape():
     failed = load("sample_task_failed.json")["task"]
     feed = load("sample_feed.json")
     conv = load("sample_conversation.json")["conversation"]
+    multipart = load("sample_task_multipart.json")["task"]
     check_task(completed, assets_dir)
     check_task(failed, assets_dir)
+    check_task(multipart, assets_dir)
     assert completed["status"] == "completed" and failed["status"] == "failed"
     assert failed["error"]["code"] == "cli_timeout"
     assert set(feed) == {"tasks", "cursor", "has_more"}
@@ -148,7 +150,7 @@ def test_fixture_contract_shape():
     assert len({t["task_id"] for t in feed["tasks"]}) == len(feed["tasks"])
     assert set(conv) == {"conversation_id", "created_at", "updated_at", "images_available", "tasks"}
     assert len(conv["tasks"]) == 2
-    referenced = set(re.findall(r'"id": "([0-9a-f]{32})"', json.dumps([completed, feed, conv])))
+    referenced = set(re.findall(r'"id": "([0-9a-f]{32})"', json.dumps([completed, feed, conv, multipart])))
     assert referenced == {p.stem for p in assets_dir.glob("*.png")}, "no missing or stray fixture assets"
 
 
@@ -167,6 +169,18 @@ def test_fixture_covers_watch_features():
     assert any(b["type"] == "figure" for b in blocks)
     wide = [b for b in blocks if b["type"] == "math" and b["asset"] and b["asset"]["width"] > 250]
     assert wide, "a display formula wider than a watch screen"
+
+
+def test_multipart_fixture_groups_subparts_under_main_questions():
+    t = load("sample_task_multipart.json")["task"]
+    assert t["status"] == "completed"
+    labels = [it["label"] for it in t["answer"]["items"]]
+    assert labels == ["1(a)", "1(b)", "2(a)", "2(b)"]
+    # Its own conversation, a day older than the main sample (demo "newest" stays the main sample).
+    main = load("sample_task_completed.json")["task"]
+    assert t["conversation_id"] != main["conversation_id"] and t["created_at"] < main["created_at"]
+    for it in t["answer"]["items"]:
+        assert it["blocks"], "worked solution: the working comes before the answer"
 
 
 def test_fixtures_are_up_to_date(tmp_path):

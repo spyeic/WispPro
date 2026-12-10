@@ -286,26 +286,53 @@ struct PhoneAnswerView: View {
 }
 
 enum AnswerText {
-    /// Plain-text rendering used for sharing / copying.
+    /// Plain-text rendering used for sharing / copying. A multi-part answer mirrors the screen: a
+    /// line "1." for the main question, then each subpart starting with its label, "(a) …".
     static func plain(_ a: Answer) -> String {
+        if let groups = QuestionGrouping.groups(for: a) {
+            return groups.map { group in
+                var parts = ["\(group.main)."]
+                for (i, sub) in zip(group.items, group.subs) {
+                    var lines = itemLines(a.items[i])
+                    if let sub {
+                        if lines.isEmpty {
+                            lines = [sub]
+                        } else {
+                            lines[0] = "\(sub) " + lines[0].drop { $0 == " " }
+                        }
+                    }
+                    parts.append(lines.joined(separator: "\n"))
+                }
+                return parts.joined(separator: "\n")
+            }.joined(separator: "\n\n")
+        }
         var out: [String] = []
         for item in a.items {
+            // Written-solution order, as on screen: label, steps, then the final answer.
             var lines: [String] = []
-            let head = item.label.map { "Q\($0): " } ?? ""
-            lines.append(head + item.conclusion.map(\.plainText).joined())
-            for b in item.blocks {
-                switch b {
-                case .paragraph(let step, let inlines):
-                    lines.append((step.map { "\($0). " } ?? "") + inlines.map(\.plainText).joined())
-                case .math(let m): lines.append("    " + m.plain)
-                case .code(_, let code): lines.append(code)
-                case .figure(let f): lines.append("[Figure: \(f.caption ?? f.alt ?? "")]")
-                case .unknown: break
-                }
-            }
+            if let label = item.label, !label.isEmpty { lines.append("Q\(label)") }
+            lines += itemLines(item)
             out.append(lines.joined(separator: "\n"))
         }
         return out.joined(separator: "\n\n")
+    }
+
+    /// An item's steps, then its final answer.
+    private static func itemLines(_ item: AnswerItem) -> [String] {
+        var lines: [String] = []
+        for b in item.blocks {
+            switch b {
+            case .paragraph(let step, let inlines):
+                lines.append((step.map { "\($0). " } ?? "") + inlines.map(\.plainText).joined())
+            case .math(let m): lines.append("    " + m.plain)
+            case .code(_, let code): lines.append(code)
+            case .figure(let f): lines.append("[Figure: \(f.caption ?? f.alt ?? "")]")
+            case .unknown: break
+            }
+        }
+        let conclusion = item.conclusion.map(\.plainText).joined()
+        if !conclusion.isEmpty { lines.append(conclusion) }
+        return lines
     }
 }
 

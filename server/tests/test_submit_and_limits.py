@@ -176,3 +176,12 @@ async def test_unknown_routes_and_ids(tmp_path, make_client):
     assert r.status == 400
     r = await client.get(f"/v1/tasks/{uuid.uuid4()}", params={"wait": "601"}, headers=AUTH)
     assert r.status == 400
+
+
+async def test_fake_multipart_directive_returns_the_multipart_sample(tmp_path, make_client):
+    config = make_config(tmp_path)
+    client = await make_client(config, runner=FakeRunner(config))
+    s, b = await submit(client, client_task_id=str(uuid.uuid4()), text="[fake:multipart] Solve 1 and 2.")
+    assert s == 201
+    task = await wait_task(client, b["task"]["task_id"])
+    assert [it["label"] for it in task["answer"]["items"]] == ["1(a)", "1(b)", "2(a)", "2(b)"]

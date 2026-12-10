@@ -67,6 +67,7 @@ Your final message must be a single JSON object matching the provided output sch
   appears ONCE. Never add a summary item, never answer the same question twice.
 - `label`: the number exactly as printed ("1", "3(b)"); if unnumbered, use "1", "2", ... for
   several questions, or null for a single unnumbered question or a follow-up reply.
+  For a subpart, write the main number, then the printed sub label in parentheses: "1(a)", "2(1)", "2(a)(i)".
 - `blocks`: write only lines that earn marks on an answer sheet, in the order they are derived.
   Use standard formulas directly. Show each calculation, candidate value and key substitution in
   math. Combine trivial arithmetic. Omit prose that narrates a calculation or tells the reader

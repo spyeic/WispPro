@@ -13,6 +13,8 @@ enum DemoMode {
     static var scrollTarget: String? { UserDefaults.standard.string(forKey: "WispScroll") }
     /// Debug: open the zoom view for "item.block" on launch.
     static var zoomTarget: String? { UserDefaults.standard.string(forKey: "WispZoom") }
+    /// Debug (watch): open the answer's "jump to question" list on launch.
+    static var showsJumpList: Bool { UserDefaults.standard.bool(forKey: "WispJump") }
 }
 
 /// Device-local flags that are not part of the server's task.

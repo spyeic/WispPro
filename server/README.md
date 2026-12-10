@@ -65,6 +65,7 @@ PAIRING_KEY="$WISP_TEST_KEY" INFERENCE_MODE=fake .venv/bin/python -m wisp_server
 iOS 模拟器可直接访问 `http://127.0.0.1:8787`，在 App 里填入同一个密钥。假模式选项：
 
 - `FAKE_DELAY_SECONDS=2`：每个任务的“解题”时间；单个任务可在文字里写 `[fake:delay=8]`。
+- 多小题样例：在文字里写 `[fake:multipart]`，回答换成两道大题、每题 (a)(b) 两个小题的样例（题号为 `1(a)`、`1(b)`、`2(a)`、`2(b)`），fixtures 里的 `sample_task_multipart.json` 就是它。
 - 失败样例：`FAKE_FAILURE=cli_not_logged_in` 让所有任务失败；或者只让某个任务失败，在文字里写 `[fake:cli_timeout]`、`[fake:usage_limit]`、`[fake:cli_not_logged_in]`、`[fake:model_multi_image_unsupported]`、`[fake:invalid_output]`（返回坏 JSON，走真实的校验失败路径）等任一任务错误码。
 - 同一会话中的追问（如 “Explain step 2.”）返回另一份更短的回复，中文追问返回中文回复，用于观察会话增长。
 - 原图过期：`IMAGE_RETENTION_SECONDS=60 CLEANUP_INTERVAL_SECONDS=5`，一分钟后对带图会话发纯文字追问且无可用上下文时得到 `attachments_expired`。

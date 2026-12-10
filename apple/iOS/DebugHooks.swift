@@ -14,6 +14,7 @@ import UIKit
 ///                                                        seconds before preparing its photos, so the
 ///                                                        "Preparing…" state can be seen and tested
 ///   -WispOpen newest                                     open the newest conversation
+///   -WispOpen <task_id>                                  open that task's full answer
 ///   -WispDemo YES                                        bundled fixtures, no Mac (shared with the watch)
 enum DebugHooks {
     private static var d: UserDefaults { .standard }
@@ -46,6 +47,8 @@ enum DebugHooks {
             nav.composing = true
         } else if d.string(forKey: "WispOpen") == "newest", let c = PhoneModel.shared.conversations.first {
             nav.path = [.conversation(c.id)]
+        } else if let id = d.string(forKey: "WispOpen"), let t = PhoneModel.shared.store.task(id) {
+            nav.path = [.conversation(t.conversationId), .answer(t.taskId)]
         }
     }
 

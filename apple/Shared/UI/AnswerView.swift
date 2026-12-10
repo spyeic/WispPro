@@ -13,13 +13,50 @@ struct AnswerStyle {
     var figureCornerRadius: CGFloat
     /// The phone shows a "full code" button with copy.
     var showsCodeActions: Bool
+    /// Multi-part answers (1(a), 1(b), 2(a) …): space between main questions, between the subparts
+    /// of one main question, and the leading rule that spans a main question. The watch's rule and
+    /// gap cost 6 pt of formula width in all.
+    var groupSpacing: CGFloat
+    var subpartSpacing: CGFloat
+    var groupBarWidth: CGFloat
+    var groupBarGap: CGFloat
+    var groupHeaderFont: Font
 
     static let watch = AnswerStyle(isWatch: true, collapseThreshold: 700, itemSpacing: 16, blockSpacing: 10,
                                    codeFont: .system(.footnote, design: .monospaced), figureCornerRadius: 6,
-                                   showsCodeActions: false)
+                                   showsCodeActions: false,
+                                   groupSpacing: 26, subpartSpacing: 12, groupBarWidth: 2, groupBarGap: 4,
+                                   groupHeaderFont: .headline)
     static let phone = AnswerStyle(isWatch: false, collapseThreshold: nil, itemSpacing: 28, blockSpacing: 14,
                                    codeFont: .system(.callout, design: .monospaced), figureCornerRadius: 10,
-                                   showsCodeActions: true)
+                                   showsCodeActions: true,
+                                   groupSpacing: 40, subpartSpacing: 22, groupBarWidth: 3, groupBarGap: 10,
+                                   groupHeaderFont: .title3.weight(.bold))
+}
+
+/// Colours that tell neighbouring main questions apart in a multi-part answer: group 0, 2, 4 … cyan
+/// (the app accent), group 1, 3, 5 … amber. Colour only reinforces the header and spacing. It marks
+/// the leading rule, the labels and the tint of the answer cards; the working is never tinted.
+struct GroupTint: Equatable {
+    let index: Int
+
+    /// Rule and label colour. Light appearance uses deeper shades (4.9:1 or better on white and on the
+    /// grouped card background); dark appearance and the watch's black use the bright ones.
+    func ink(_ scheme: ColorScheme) -> Color {
+        switch (index % 2, scheme) {
+        case (0, .light): return Color(red: 0.00, green: 0.45, blue: 0.58)   // #00738F
+        case (0, _): return Color.accentColor                                // #5EC8E6
+        case (_, .light): return Color(red: 0.64, green: 0.33, blue: 0.00)   // #A35400
+        default: return Color(red: 1.00, green: 0.71, blue: 0.29)           // #FFB54A
+        }
+    }
+
+    /// Answer-card fill. Text on it stays the primary colour (black or white).
+    func cardFill(_ scheme: ColorScheme) -> Color {
+        index % 2 == 0
+            ? Color.accentColor.opacity(0.18)
+            : Color(red: 1.00, green: 0.66, blue: 0.20).opacity(scheme == .light ? 0.20 : 0.22)
+    }
 }
 
 /// What the zoom view shows.
@@ -41,12 +78,15 @@ enum ZoomContent: Identifiable {
 enum AnswerAnchor {
     static func item(_ i: Int) -> String { "item-\(i)" }
     static func block(_ i: Int, _ b: Int) -> String { "block-\(i)-\(b)" }
+    /// Header of main question `g` in a multi-part answer.
+    static func group(_ g: Int) -> String { "group-\(g)" }
     static let end = "answer-end"
 }
 
 // MARK: - Whole answer
 
-/// Renders the items of one Answer: label and conclusion first, then the blocks of that question.
+/// Renders the items of one Answer. Each item reads like a written solution: the question label,
+/// the blocks (steps) of that question, then its final answer.
 struct AnswerItemsView: View {
     let answer: Answer
     let style: AnswerStyle
@@ -55,16 +95,37 @@ struct AnswerItemsView: View {
     @Binding var expanded: Set<Int>
 
     var body: some View {
-        VStack(alignment: .leading, spacing: style.itemSpacing) {
-            if let notice = answer.notice, !notice.isEmpty {
-                NoticeView(text: notice, style: style)
+        if let groups = QuestionGrouping.groups(for: answer) {
+            VStack(alignment: .leading, spacing: style.groupSpacing) {
+                if let notice = answer.notice, !notice.isEmpty {
+                    NoticeView(text: notice, style: style)
+                        .padding(.bottom, style.itemSpacing - style.groupSpacing)
+                }
+                ForEach(Array(groups.enumerated()), id: \.offset) { g, group in
+                    QuestionGroupView(group: group, index: g, language: answer.language,
+                                      style: style) { i, sub, tint in
+                        item(i, subLabel: sub, tint: tint)
+                    }
+                }
             }
-            ForEach(Array(answer.items.enumerated()), id: \.offset) { i, item in
-                ItemView(item: item, index: i, language: answer.language, style: style,
-                         collapsible: isCollapsible(item), expanded: expandedBinding(i), zoom: $zoom)
-                    .id(AnswerAnchor.item(i))
+        } else {
+            VStack(alignment: .leading, spacing: style.itemSpacing) {
+                if let notice = answer.notice, !notice.isEmpty {
+                    NoticeView(text: notice, style: style)
+                }
+                ForEach(Array(answer.items.enumerated()), id: \.offset) { i, _ in
+                    item(i, subLabel: nil, tint: nil)
+                }
             }
         }
+    }
+
+    private func item(_ i: Int, subLabel: String?, tint: GroupTint?) -> some View {
+        let item = answer.items[i]
+        return ItemView(item: item, index: i, language: answer.language, style: style,
+                        collapsible: isCollapsible(item), expanded: expandedBinding(i), zoom: $zoom,
+                        subLabel: subLabel, tint: tint)
+            .id(AnswerAnchor.item(i))
     }
 
     private func isCollapsible(_ item: AnswerItem) -> Bool {
@@ -78,10 +139,51 @@ struct AnswerItemsView: View {
     }
 }
 
+/// One main question of a multi-part answer: its header ("Q1" / "第 1 题") and its subparts, with a
+/// thin coloured rule down the leading edge that spans the whole group.
+struct QuestionGroupView<Item: View>: View {
+    let group: QuestionGroup
+    /// Position among the main questions: picks the colour and the header's scroll anchor.
+    let index: Int
+    let language: String?
+    let style: AnswerStyle
+    @ViewBuilder let item: (_ index: Int, _ subLabel: String?, _ tint: GroupTint) -> Item
+    @Environment(\.readingWidth) private var readingWidth
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        let tint = GroupTint(index: index)
+        let indent = style.groupBarWidth + style.groupBarGap
+        VStack(alignment: .leading, spacing: style.subpartSpacing) {
+            // The header sits as close to its first subpart as a label sits to its working.
+            VStack(alignment: .leading, spacing: style.blockSpacing / 2) {
+                Text(verbatim: ItemView.labelText(group.main, language: language))
+                    .font(style.groupHeaderFont)
+                    .foregroundStyle(tint.ink(colorScheme))
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityAddTraits(.isHeader)
+                    .id(AnswerAnchor.group(index))
+                if let first = group.items.first { item(first, group.subs[0], tint) }
+            }
+            ForEach(Array(group.items.enumerated().dropFirst()), id: \.offset) { k, i in
+                item(i, group.subs[k], tint)
+            }
+        }
+        .environment(\.readingWidth, readingWidth - indent)
+        .padding(.leading, indent)
+        .background(alignment: .leading) {
+            Capsule()
+                .fill(tint.ink(colorScheme))
+                .frame(width: style.groupBarWidth)
+                .accessibilityHidden(true)
+        }
+    }
+}
+
 struct NoticeView: View {
     let text: String
     let style: AnswerStyle
-    /// On the watch the notice starts as two lines so the first screen still reaches Q1's answer.
+    /// On the watch the notice starts as two lines so the first screen still reaches Q1.
     @State private var expanded = false
 
     var body: some View {
@@ -111,28 +213,58 @@ struct ItemView: View {
     let collapsible: Bool
     @Binding var expanded: Bool
     @Binding var zoom: ZoomContent?
+    /// In a multi-part answer: the subpart label shown instead of the full label ("(a)"; nil for an
+    /// item that answers the main question itself), and the group's colour.
+    var subLabel: String? = nil
+    var tint: GroupTint? = nil
+    @Environment(\.colorScheme) private var colorScheme
 
+    /// Written-solution order: the question label, the steps, then the final answer.
     var body: some View {
-        VStack(alignment: .leading, spacing: style.blockSpacing) {
-            ConclusionView(label: item.label.flatMap { $0.isEmpty ? nil : Self.labelText($0, language: language) },
-                           inlines: item.conclusion, style: style, zoom: $zoom)
-
-            let blocks = item.blocks.enumerated().filter { $0.element.isKnown }
-            if !blocks.isEmpty {
-                if collapsible && !expanded {
-                    Button {
-                        withAnimation { expanded = true }
-                    } label: {
-                        Label(Self.expandText(stepCount: blocks.count, language: language), systemImage: "chevron.down")
-                            .font(.footnote)
-                    }
-                    .buttonStyle(.bordered)
-                } else {
-                    ForEach(blocks, id: \.offset) { b, block in
-                        BlockView(block: block, style: style, zoom: $zoom)
-                            .id(AnswerAnchor.block(index, b))
+        // The header sits closer to its own working than the steps sit to each other.
+        VStack(alignment: .leading, spacing: style.blockSpacing / 2) {
+            if let tint {
+                if let subLabel {
+                    ItemLabelView(text: subLabel, color: tint.ink(colorScheme))
+                        .accessibilityLabel(Self.labelText(item.label ?? subLabel, language: language))
+                }
+            } else if let label = item.label, !label.isEmpty {
+                ItemLabelView(text: Self.labelText(label, language: language))
+            }
+            VStack(alignment: .leading, spacing: style.blockSpacing) {
+                let blocks = item.blocks.enumerated().filter { $0.element.isKnown }
+                if !blocks.isEmpty {
+                    if collapsible && !expanded {
+                        Button {
+                            withAnimation { expanded = true }
+                        } label: {
+                            Label(Self.expandText(stepCount: blocks.count, language: language),
+                                  systemImage: "chevron.down")
+                                .font(.footnote)
+                        }
+                        .buttonStyle(.bordered)
+                    } else {
+                        ForEach(blocks, id: \.offset) { b, block in
+                            BlockView(block: block, style: style, zoom: $zoom)
+                                .id(AnswerAnchor.block(index, b))
+                        }
                     }
                 }
+                if hasConclusion {
+                    ConclusionView(inlines: item.conclusion, zoom: $zoom,
+                                   fill: tint?.cardFill(colorScheme) ?? Color.accentColor.opacity(0.18))
+                }
+            }
+        }
+    }
+
+    /// An empty conclusion would leave an empty card now that the label is no longer in it.
+    private var hasConclusion: Bool {
+        item.conclusion.contains { inline in
+            switch inline {
+            case .text(let t): return !t.isEmpty
+            case .math: return true
+            case .unknown: return false
             }
         }
     }
@@ -148,29 +280,34 @@ struct ItemView: View {
     }
 }
 
-/// The question label and its final answer: always visible, emphasised, one card.
+/// The question label ("Q1"): a small header line at the start of the item.
+struct ItemLabelView: View {
+    let text: String
+    var color: Color = .accentColor
+
+    var body: some View {
+        Text(verbatim: text)
+            .font(.footnote.weight(.bold))
+            .foregroundStyle(color)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityAddTraits(.isHeader)
+    }
+}
+
+/// The final answer, after the working: always visible, emphasised, in a tinted card.
 struct ConclusionView: View {
-    let label: String?
     let inlines: [Inline]
-    let style: AnswerStyle
     @Binding var zoom: ZoomContent?
+    var fill: Color = Color.accentColor.opacity(0.18)
     @Environment(\.readingWidth) private var readingWidth
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            if let label {
-                Text(verbatim: label)
-                    .font(.footnote.weight(.bold))
-                    .foregroundStyle(Color.accentColor)
-                    .accessibilityAddTraits(.isHeader)
-            }
-            InlineFlowView(inlines: inlines, weight: .semibold, zoom: $zoom)
-                .environment(\.readingWidth, readingWidth - 16)
-        }
-        .padding(.vertical, 6)
-        .padding(.horizontal, 8)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(RoundedRectangle(cornerRadius: 8).fill(Color.accentColor.opacity(0.18)))
+        InlineFlowView(inlines: inlines, weight: .semibold, zoom: $zoom)
+            .environment(\.readingWidth, readingWidth - 16)
+            .padding(.vertical, 6)
+            .padding(.horizontal, 8)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(RoundedRectangle(cornerRadius: 8).fill(fill))
     }
 }
 

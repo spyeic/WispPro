@@ -1,0 +1,416 @@
+{
+  "task": {
+    "task_id": "5a1c7923-99f7-5b62-922c-c2bd6ea86b72",
+    "client_task_id": "8e0c3b9e-2f4a-4c1e-9d55-0a1b2c3d4e11",
+    "conversation_id": "3c9a7d10-5b2e-4f61-8a0d-2e4f6a8b0c11",
+    "seq": 3,
+    "status": "completed",
+    "created_at": "2026-11-18T12:00:01Z",
+    "started_at": "2026-11-18T12:00:02Z",
+    "finished_at": "2026-11-18T12:00:04Z",
+    "request": {
+      "text": "Solve questions 1 and 2.",
+      "image_count": 1
+    },
+    "error": null,
+    "answer": {
+      "schema_version": 1,
+      "language": "en",
+      "title": "Cubic extrema and drawing two balls",
+      "notice": null,
+      "model": "fake-sample",
+      "inference_mode": "fake",
+      "items": [
+        {
+          "label": "1(a)",
+          "conclusion": [
+            {
+              "type": "math",
+              "latex": "f'(x) = 3x^2 - 3",
+              "plain": "f'(x) = 3x^2 - 3",
+              "asset": {
+                "id": "9c557015601044091af0bb3a79eab6cd",
+                "url": "/v1/assets/9c557015601044091af0bb3a79eab6cd",
+                "width": 118.0,
+                "height": 23.0,
+                "scale": 3,
+                "baseline": 3.667,
+                "template": true,
+                "bytes": 2875
+              }
+            },
+            {
+              "type": "text",
+              "text": "; the critical points are "
+            },
+            {
+              "type": "math",
+              "latex": "x = -1",
+              "plain": "x = -1",
+              "asset": {
+                "id": "0c1e5f593958161fef0001e164389011",
+                "url": "/v1/assets/0c1e5f593958161fef0001e164389011",
+                "width": 57.0,
+                "height": 16.0,
+                "scale": 3,
+                "baseline": 1.667,
+                "template": true,
+                "bytes": 856
+              }
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "math",
+              "latex": "x = 1",
+              "plain": "x = 1",
+              "asset": {
+                "id": "ae361731a0655e4efe542585763cc58c",
+                "url": "/v1/assets/ae361731a0655e4efe542585763cc58c",
+                "width": 43.0,
+                "height": 16.0,
+                "scale": 3,
+                "baseline": 1.667,
+                "template": true,
+                "bytes": 815
+              }
+            },
+            {
+              "type": "text",
+              "text": "."
+            }
+          ],
+          "blocks": [
+            {
+              "type": "math",
+              "latex": "f'(x) = 3x^2 - 3",
+              "plain": "f'(x) = 3x^2 - 3",
+              "asset": {
+                "id": "9c557015601044091af0bb3a79eab6cd",
+                "url": "/v1/assets/9c557015601044091af0bb3a79eab6cd",
+                "width": 118.0,
+                "height": 23.0,
+                "scale": 3,
+                "baseline": 3.667,
+                "template": true,
+                "bytes": 2875
+              }
+            },
+            {
+              "type": "math",
+              "latex": "3x^2 - 3 = 0",
+              "plain": "3x^2 - 3 = 0",
+              "asset": {
+                "id": "f9ffead4a25051aa772357ea311f228b",
+                "url": "/v1/assets/f9ffead4a25051aa772357ea311f228b",
+                "width": 94.0,
+                "height": 21.0,
+                "scale": 3,
+                "baseline": 2.0,
+                "template": true,
+                "bytes": 2209
+              }
+            },
+            {
+              "type": "math",
+              "latex": "x = \\pm 1",
+              "plain": "x = ±1",
+              "asset": {
+                "id": "66dbfa9b61039caa92b8c3ef6dc862b5",
+                "url": "/v1/assets/66dbfa9b61039caa92b8c3ef6dc862b5",
+                "width": 57.0,
+                "height": 16.0,
+                "scale": 3,
+                "baseline": 1.667,
+                "template": true,
+                "bytes": 892
+              }
+            }
+          ]
+        },
+        {
+          "label": "1(b)",
+          "conclusion": [
+            {
+              "type": "text",
+              "text": "The absolute maximum is 2, at "
+            },
+            {
+              "type": "math",
+              "latex": "x = -1",
+              "plain": "x = -1",
+              "asset": {
+                "id": "0c1e5f593958161fef0001e164389011",
+                "url": "/v1/assets/0c1e5f593958161fef0001e164389011",
+                "width": 57.0,
+                "height": 16.0,
+                "scale": 3,
+                "baseline": 1.667,
+                "template": true,
+                "bytes": 856
+              }
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "math",
+              "latex": "x = 2",
+              "plain": "x = 2",
+              "asset": {
+                "id": "bfd2b80f4cb5377fb9be7058be0d375d",
+                "url": "/v1/assets/bfd2b80f4cb5377fb9be7058be0d375d",
+                "width": 43.0,
+                "height": 16.0,
+                "scale": 3,
+                "baseline": 1.667,
+                "template": true,
+                "bytes": 1008
+              }
+            },
+            {
+              "type": "text",
+              "text": "; the absolute minimum is −2, at "
+            },
+            {
+              "type": "math",
+              "latex": "x = -2",
+              "plain": "x = -2",
+              "asset": {
+                "id": "02bf396f599ed0753a753f8a3c28d374",
+                "url": "/v1/assets/02bf396f599ed0753a753f8a3c28d374",
+                "width": 57.0,
+                "height": 16.0,
+                "scale": 3,
+                "baseline": 1.667,
+                "template": true,
+                "bytes": 1038
+              }
+            },
+            {
+              "type": "text",
+              "text": " and "
+            },
+            {
+              "type": "math",
+              "latex": "x = 1",
+              "plain": "x = 1",
+              "asset": {
+                "id": "ae361731a0655e4efe542585763cc58c",
+                "url": "/v1/assets/ae361731a0655e4efe542585763cc58c",
+                "width": 43.0,
+                "height": 16.0,
+                "scale": 3,
+                "baseline": 1.667,
+                "template": true,
+                "bytes": 815
+              }
+            },
+            {
+              "type": "text",
+              "text": "."
+            }
+          ],
+          "blocks": [
+            {
+              "type": "paragraph",
+              "step": null,
+              "inlines": [
+                {
+                  "type": "text",
+                  "text": "Compare f at the critical points and the endpoints of "
+                },
+                {
+                  "type": "math",
+                  "latex": "[-2, 2]",
+                  "plain": "[-2, 2]",
+                  "asset": {
+                    "id": "0de504f381ede95c0d64c76e49651603",
+                    "url": "/v1/assets/0de504f381ede95c0d64c76e49651603",
+                    "width": 59.0,
+                    "height": 19.0,
+                    "scale": 3,
+                    "baseline": 3.667,
+                    "template": true,
+                    "bytes": 1400
+                  }
+                },
+                {
+                  "type": "text",
+                  "text": ":"
+                }
+              ]
+            },
+            {
+              "type": "math",
+              "latex": "f(-2) = -8 + 6 = -2",
+              "plain": "f(-2) = -8 + 6 = -2",
+              "asset": {
+                "id": "b8390a3dfb66db6f52533cf7b8f4920a",
+                "url": "/v1/assets/b8390a3dfb66db6f52533cf7b8f4920a",
+                "width": 168.0,
+                "height": 19.0,
+                "scale": 3,
+                "baseline": 3.667,
+                "template": true,
+                "bytes": 3286
+              }
+            },
+            {
+              "type": "math",
+              "latex": "f(-1) = -1 + 3 = 2",
+              "plain": "f(-1) = -1 + 3 = 2",
+              "asset": {
+                "id": "969eb37d0496de4aec75bd1de51c2b0b",
+                "url": "/v1/assets/969eb37d0496de4aec75bd1de51c2b0b",
+                "width": 153.0,
+                "height": 19.0,
+                "scale": 3,
+                "baseline": 3.667,
+                "template": true,
+                "bytes": 2597
+              }
+            },
+            {
+              "type": "math",
+              "latex": "f(1) = 1 - 3 = -2",
+              "plain": "f(1) = 1 - 3 = -2",
+              "asset": {
+                "id": "b2fc11ab675f67a17be4a65e70e8d912",
+                "url": "/v1/assets/b2fc11ab675f67a17be4a65e70e8d912",
+                "width": 139.0,
+                "height": 19.0,
+                "scale": 3,
+                "baseline": 3.667,
+                "template": true,
+                "bytes": 2549
+              }
+            },
+            {
+              "type": "math",
+              "latex": "f(2) = 8 - 6 = 2",
+              "plain": "f(2) = 8 - 6 = 2",
+              "asset": {
+                "id": "5ad79b175f43adb50cb30625c9a19d2c",
+                "url": "/v1/assets/5ad79b175f43adb50cb30625c9a19d2c",
+                "width": 125.0,
+                "height": 19.0,
+                "scale": 3,
+                "baseline": 3.667,
+                "template": true,
+                "bytes": 3036
+              }
+            }
+          ]
+        },
+        {
+          "label": "2(a)",
+          "conclusion": [
+            {
+              "type": "text",
+              "text": "The probability that both balls are red is "
+            },
+            {
+              "type": "math",
+              "latex": "\\frac{3}{10}",
+              "plain": "3/10",
+              "asset": {
+                "id": "9789d1df71ef723539e791c3239bb377",
+                "url": "/v1/assets/9789d1df71ef723539e791c3239bb377",
+                "width": 25.0,
+                "height": 42.0,
+                "scale": 3,
+                "baseline": 15.0,
+                "template": true,
+                "bytes": 1412
+              }
+            },
+            {
+              "type": "text",
+              "text": " = 0.3."
+            }
+          ],
+          "blocks": [
+            {
+              "type": "math",
+              "latex": "P(R_1 \\cap R_2) = \\frac{3}{5} \\cdot \\frac{2}{4} = \\frac{3}{10}",
+              "plain": "P(R1 and R2) = 3/5 · 2/4 = 3/10",
+              "asset": {
+                "id": "b93efb3d2aba3fb840df220e714a73a2",
+                "url": "/v1/assets/b93efb3d2aba3fb840df220e714a73a2",
+                "width": 189.0,
+                "height": 42.0,
+                "scale": 3,
+                "baseline": 15.0,
+                "template": true,
+                "bytes": 5690
+              }
+            }
+          ]
+        },
+        {
+          "label": "2(b)",
+          "conclusion": [
+            {
+              "type": "text",
+              "text": "The probability of at least one blue ball is "
+            },
+            {
+              "type": "math",
+              "latex": "\\frac{7}{10}",
+              "plain": "7/10",
+              "asset": {
+                "id": "d588d90dc9e781c43b3913cc5303d758",
+                "url": "/v1/assets/d588d90dc9e781c43b3913cc5303d758",
+                "width": 25.0,
+                "height": 42.0,
+                "scale": 3,
+                "baseline": 15.0,
+                "template": true,
+                "bytes": 1163
+              }
+            },
+            {
+              "type": "text",
+              "text": " = 0.7."
+            }
+          ],
+          "blocks": [
+            {
+              "type": "paragraph",
+              "step": null,
+              "inlines": [
+                {
+                  "type": "text",
+                  "text": "Use the complement of “both red”:"
+                }
+              ]
+            },
+            {
+              "type": "math",
+              "latex": "P(\\text{at least one blue}) = 1 - \\frac{3}{10} = \\frac{7}{10}",
+              "plain": "P(at least one blue) = 1 - 3/10 = 7/10",
+              "asset": {
+                "id": "a66a98bc5bde3e9248103ac1844d062a",
+                "url": "/v1/assets/a66a98bc5bde3e9248103ac1844d062a",
+                "width": 289.0,
+                "height": 42.0,
+                "scale": 3,
+                "baseline": 15.0,
+                "template": true,
+                "bytes": 7163
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "delivery": {
+      "phone_received_at": null,
+      "watch_received_at": null
+    }
+  }
+}

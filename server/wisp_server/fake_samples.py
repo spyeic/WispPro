@@ -130,6 +130,61 @@ MAIN_SAMPLE = {
     ],
 }
 
+# A problem set with main questions and lettered subparts, written as a worked solution: the
+# working in math lines, then the answer line. Labels follow the prompt's two-level form "1(a)".
+MULTIPART_SAMPLE = {
+    "language": "en",
+    "title": "Cubic extrema and drawing two balls",
+    "notice": None,
+    "needs_earlier_images": False,
+    "items": [
+        {
+            "label": "1(a)",
+            "conclusion": [_m(r"f'(x) = 3x^2 - 3", "f'(x) = 3x^2 - 3"), _t("; the critical points are "),
+                           _m(r"x = -1", "x = -1"), _t(" and "), _m(r"x = 1", "x = 1"), _t(".")],
+            "blocks": [
+                {"type": "math", "latex": r"f'(x) = 3x^2 - 3", "plain": "f'(x) = 3x^2 - 3"},
+                {"type": "math", "latex": r"3x^2 - 3 = 0", "plain": "3x^2 - 3 = 0"},
+                {"type": "math", "latex": r"x = \pm 1", "plain": "x = ±1"},
+            ],
+        },
+        {
+            "label": "1(b)",
+            "conclusion": [_t("The absolute maximum is 2, at "), _m(r"x = -1", "x = -1"), _t(" and "),
+                           _m(r"x = 2", "x = 2"), _t("; the absolute minimum is −2, at "),
+                           _m(r"x = -2", "x = -2"), _t(" and "), _m(r"x = 1", "x = 1"), _t(".")],
+            "blocks": [
+                {"type": "paragraph", "step": None, "inlines": [
+                    _t("Compare f at the critical points and the endpoints of "),
+                    _m(r"[-2, 2]", "[-2, 2]"), _t(":")]},
+                {"type": "math", "latex": r"f(-2) = -8 + 6 = -2", "plain": "f(-2) = -8 + 6 = -2"},
+                {"type": "math", "latex": r"f(-1) = -1 + 3 = 2", "plain": "f(-1) = -1 + 3 = 2"},
+                {"type": "math", "latex": r"f(1) = 1 - 3 = -2", "plain": "f(1) = 1 - 3 = -2"},
+                {"type": "math", "latex": r"f(2) = 8 - 6 = 2", "plain": "f(2) = 8 - 6 = 2"},
+            ],
+        },
+        {
+            "label": "2(a)",
+            "conclusion": [_t("The probability that both balls are red is "),
+                           _m(r"\frac{3}{10}", "3/10"), _t(" = 0.3.")],
+            "blocks": [
+                {"type": "math", "latex": r"P(R_1 \cap R_2) = \frac{3}{5} \cdot \frac{2}{4} = \frac{3}{10}",
+                 "plain": "P(R1 and R2) = 3/5 · 2/4 = 3/10"},
+            ],
+        },
+        {
+            "label": "2(b)",
+            "conclusion": [_t("The probability of at least one blue ball is "),
+                           _m(r"\frac{7}{10}", "7/10"), _t(" = 0.7.")],
+            "blocks": [
+                {"type": "paragraph", "step": None, "inlines": [_t("Use the complement of “both red”:")]},
+                {"type": "math", "latex": r"P(\text{at least one blue}) = 1 - \frac{3}{10} = \frac{7}{10}",
+                 "plain": "P(at least one blue) = 1 - 3/10 = 7/10"},
+            ],
+        },
+    ],
+}
+
 FOLLOWUP_SAMPLE_EN = {
     "language": "en",
     "title": "Step 2 explained",
@@ -172,7 +227,11 @@ def has_cjk(text: str | None) -> bool:
     return bool(text) and any("一" <= ch <= "鿿" for ch in text)
 
 
-def sample_for(is_followup: bool, text: str | None) -> str:
+SAMPLES = {"main": MAIN_SAMPLE, "multipart": MULTIPART_SAMPLE}
+
+
+def sample_for(is_followup: bool, text: str | None, sample: str | None = None) -> str:
+    """`sample` names a first-turn sample in SAMPLES (default "main")."""
     if not is_followup:
-        return json.dumps(MAIN_SAMPLE, ensure_ascii=False)
+        return json.dumps(SAMPLES.get(sample or "main", MAIN_SAMPLE), ensure_ascii=False)
     return json.dumps(FOLLOWUP_SAMPLE_ZH if has_cjk(text) else FOLLOWUP_SAMPLE_EN, ensure_ascii=False)
