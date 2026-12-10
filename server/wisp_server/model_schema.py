@@ -78,7 +78,8 @@ BLOCK = {"anyOf": [
 ITEM = _obj({
     "label": {"type": ["string", "null"], "description": "Question number as printed (\"1\", \"3(b)\"), or null."},
     "conclusion": {"type": "array", "items": INLINE, "description": "The final answer, short. Never empty."},
-    "blocks": {"type": "array", "items": BLOCK, "description": "Only the necessary explanation, in reading order."},
+    "blocks": {"type": "array", "items": BLOCK,
+               "description": "Worked solution in reading order. Show calculation steps as short display math."},
 })
 
 MODEL_OUTPUT_SCHEMA = _obj({
